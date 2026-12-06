@@ -35,6 +35,7 @@ import '../../settings/settings_controller.dart';
 import '../../storage/prefs.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
+import '../widgets/icon_title.dart';
 import '../widgets/tetris_board_view.dart';
 
 /// Порог ширины для раскладки «поле слева + панель справа».
@@ -314,10 +315,13 @@ class _TopBar extends StatelessWidget {
         children: [
           IconButton(
             onPressed: onBack,
+            tooltip: 'В меню',
             icon: Icon(Icons.arrow_back, color: theme.ink),
           ),
-          Text(
-            '🧱 Tetris',
+          IconTitle(
+            icon: Icons.extension_outlined,
+            text: 'Tetris',
+            iconColor: theme.p0,
             style: TextStyle(
               color: theme.ink,
               fontSize: 18,

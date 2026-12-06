@@ -43,20 +43,23 @@ class PowerupsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      alignment: WrapAlignment.center,
+    // Одна строка на всю ширину: 6 кнопок не «осиротеют» на втором ряду (как
+    // раньше в Wrap на узких экранах), каждая — компактная колонка иконка/число.
+    return Row(
       children: [
-        for (final p in powerupDefs)
-          _PuButton(
-            theme: theme,
-            def: p,
-            count: inventory[p.id] ?? 0,
-            isActive: active == p.id,
-            enabled: enabled && (inventory[p.id] ?? 0) > 0,
-            onTap: () => onTap(p.id),
+        for (var i = 0; i < powerupDefs.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: _PuButton(
+              theme: theme,
+              def: powerupDefs[i],
+              count: inventory[powerupDefs[i].id] ?? 0,
+              isActive: active == powerupDefs[i].id,
+              enabled: enabled && (inventory[powerupDefs[i].id] ?? 0) > 0,
+              onTap: () => onTap(powerupDefs[i].id),
+            ),
           ),
+        ],
       ],
     );
   }
@@ -119,41 +122,33 @@ class _PuButton extends StatelessWidget {
                     : SystemMouseCursors.basic,
                 onTap: enabled ? onTap : null,
                 child: Container(
-                  constraints: const BoxConstraints(minHeight: 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  constraints: const BoxConstraints(minHeight: 48),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: radius,
                     border: Border.all(color: isActive ? theme.p0 : theme.line),
                   ),
-                  child: Row(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         powerUpIcon(def.id),
-                        size: 18,
+                        size: 20,
                         color: isActive ? onAccent : theme.ink,
                       ),
-                      const SizedBox(width: 6),
-                      // Остаток — «пилюлей»: читается отдельно от иконки.
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (isActive ? onAccent : theme.ink).withValues(
-                            alpha: 0.12,
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$count',
-                          style: TextStyle(
-                            color: isActive ? onAccent : theme.muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: theme.fontMono,
-                          ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '$count',
+                        style: TextStyle(
+                          color: isActive ? onAccent : theme.muted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: theme.fontMono,
                         ),
                       ),
                     ],

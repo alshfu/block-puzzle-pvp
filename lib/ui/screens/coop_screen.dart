@@ -203,11 +203,14 @@ class _Header extends StatelessWidget {
       children: [
         IconButton(
           onPressed: () => context.go('/'),
+          tooltip: 'В меню',
           icon: Icon(Icons.arrow_back, color: tokens.ink),
         ),
         const SizedBox(width: 2),
-        Text(
-          '🧱 Co-op Tetris',
+        IconTitle(
+          icon: Icons.grid_view_outlined,
+          text: 'Co-op Tetris',
+          iconColor: tokens.p0,
           style: TextStyle(
             color: tokens.ink,
             fontSize: 18,

@@ -161,11 +161,14 @@ class _Match3Header extends StatelessWidget {
       children: [
         IconButton(
           onPressed: () => context.go('/'),
+          tooltip: 'В меню',
           icon: Icon(Icons.arrow_back, color: tokens.ink),
         ),
         const SizedBox(width: 2),
-        Text(
-          '🍬 Match-3 PvP',
+        IconTitle(
+          icon: Icons.bubble_chart_outlined,
+          text: 'Match-3 PvP',
+          iconColor: tokens.p0,
           style: TextStyle(
             color: tokens.ink,
             fontSize: 18,
