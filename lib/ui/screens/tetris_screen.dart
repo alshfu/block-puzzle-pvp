@@ -244,9 +244,16 @@ class _TetrisScreenState extends ConsumerState<TetrisScreen>
                         final wide =
                             constraints.maxWidth >= _tetrisSideBySideWidth;
                         final content = wide
-                            ? _WideLayout(board: board, hud: hud, controls: controls)
+                            ? _WideLayout(
+                                board: board,
+                                hud: hud,
+                                controls: controls,
+                              )
                             : _NarrowLayout(
-                                board: board, hud: hud, controls: controls);
+                                board: board,
+                                hud: hud,
+                                controls: controls,
+                              );
                         return Stack(
                           children: [
                             content,
@@ -322,7 +329,10 @@ class _TopBar extends StatelessWidget {
           IconButton(
             tooltip: 'Пауза (P)',
             onPressed: onPause,
-            icon: Icon(paused ? Icons.play_arrow : Icons.pause, color: theme.ink),
+            icon: Icon(
+              paused ? Icons.play_arrow : Icons.pause,
+              color: theme.ink,
+            ),
           ),
           IconButton(
             tooltip: 'Новая игра',
@@ -439,11 +449,7 @@ class _Hud extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _PieceBox(
-                theme: theme,
-                label: 'HOLD',
-                type: state.hold,
-              ),
+              _PieceBox(theme: theme, label: 'HOLD', type: state.hold),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -575,7 +581,11 @@ class _MiniTetromino extends StatelessWidget {
       width: (maxC + 1) * cell,
       height: (maxR + 1) * cell,
       child: CustomPaint(
-        painter: _MiniPainter(cells: cells, cell: cell, color: tetrisColorFor(type)),
+        painter: _MiniPainter(
+          cells: cells,
+          cell: cell,
+          color: tetrisColorFor(type),
+        ),
       ),
     );
   }
@@ -644,26 +654,52 @@ class _TouchControls extends StatelessWidget {
       children: [
         Row(
           children: [
-            _CtlButton(theme: theme, icon: Icons.chevron_left, onTap: onLeft),
+            _CtlButton(
+              theme: theme,
+              icon: Icons.chevron_left,
+              tooltip: 'Влево',
+              onTap: onLeft,
+            ),
             const SizedBox(width: 8),
-            _CtlButton(theme: theme, icon: Icons.keyboard_arrow_down, onTap: onDown),
+            _CtlButton(
+              theme: theme,
+              icon: Icons.keyboard_arrow_down,
+              tooltip: 'Вниз',
+              onTap: onDown,
+            ),
             const SizedBox(width: 8),
-            _CtlButton(theme: theme, icon: Icons.chevron_right, onTap: onRight),
+            _CtlButton(
+              theme: theme,
+              icon: Icons.chevron_right,
+              tooltip: 'Вправо',
+              onTap: onRight,
+            ),
           ],
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            _CtlButton(theme: theme, icon: Icons.rotate_right, onTap: onRotate),
+            _CtlButton(
+              theme: theme,
+              icon: Icons.rotate_right,
+              tooltip: 'Повернуть',
+              onTap: onRotate,
+            ),
             const SizedBox(width: 8),
             _CtlButton(
               theme: theme,
               icon: Icons.vertical_align_bottom,
+              tooltip: 'Сбросить',
               onTap: onDrop,
               primary: true,
             ),
             const SizedBox(width: 8),
-            _CtlButton(theme: theme, icon: Icons.swap_vert, onTap: onHold),
+            _CtlButton(
+              theme: theme,
+              icon: Icons.swap_vert,
+              tooltip: 'Отложить (hold)',
+              onTap: onHold,
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -682,12 +718,14 @@ class _TouchControls extends StatelessWidget {
 class _CtlButton extends StatelessWidget {
   final BlockDuelTheme theme;
   final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
   final bool primary;
 
   const _CtlButton({
     required this.theme,
     required this.icon,
+    required this.tooltip,
     required this.onTap,
     this.primary = false,
   });
@@ -695,20 +733,32 @@ class _CtlButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Material(
-        color: primary ? theme.p0 : theme.panel,
-        borderRadius: BorderRadius.circular(theme.btnRadius),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(theme.btnRadius),
-          onTap: onTap,
-          child: Container(
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
+      child: Tooltip(
+        message: tooltip,
+        child: Semantics(
+          button: true,
+          label: tooltip,
+          excludeSemantics: true,
+          child: Material(
+            color: primary ? theme.p0 : theme.panel,
+            borderRadius: BorderRadius.circular(theme.btnRadius),
+            child: InkWell(
               borderRadius: BorderRadius.circular(theme.btnRadius),
-              border: Border.all(color: theme.line),
+              onTap: onTap,
+              child: Container(
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(theme.btnRadius),
+                  border: Border.all(color: theme.line),
+                ),
+                child: Icon(
+                  icon,
+                  color: primary ? theme.onAccent : theme.ink,
+                  size: 26,
+                ),
+              ),
             ),
-            child: Icon(icon, color: primary ? Colors.white : theme.ink, size: 26),
           ),
         ),
       ),
@@ -738,32 +788,54 @@ class _Overlay extends StatelessWidget {
       child: ColoredBox(
         color: theme.bg.withValues(alpha: 0.82),
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: theme.ink,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: theme.fontDisplay,
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 32),
+            padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+            decoration: BoxDecoration(
+              color: theme.panel,
+              borderRadius: BorderRadius.circular(theme.cardRadius),
+              border: Border.all(color: theme.line),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 32,
+                  offset: const Offset(0, 12),
                 ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 10),
-                Text(subtitle!, style: TextStyle(color: theme.muted, fontSize: 16)),
               ],
-              const SizedBox(height: 22),
-              FilledButton(
-                onPressed: onButton,
-                style: FilledButton.styleFrom(
-                  backgroundColor: theme.p0,
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: theme.ink,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: theme.fontDisplay,
+                  ),
                 ),
-                child: Text(buttonLabel),
-              ),
-            ],
+                if (subtitle != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    subtitle!,
+                    style: TextStyle(color: theme.muted, fontSize: 16),
+                  ),
+                ],
+                const SizedBox(height: 22),
+                FilledButton(
+                  onPressed: onButton,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.p0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 14,
+                    ),
+                  ),
+                  child: Text(buttonLabel),
+                ),
+              ],
+            ),
           ),
         ),
       ),

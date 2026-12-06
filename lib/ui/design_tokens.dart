@@ -441,6 +441,9 @@ ThemeData buildThemeData(BlockDuelTheme tokens) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 44),
+        // Читаемый текст на акцентной заливке в любой теме (иначе берётся
+        // onPrimary от seed-схемы Material, не связанный с токенами).
+        foregroundColor: tokens.onAccent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.btnRadius),
         ),

@@ -68,18 +68,15 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
         setState(() => _streaming = false);
         _snack('Релей: ошибка эфира. Проверьте ключ и сервер.');
       } else if (status.contains('live')) {
-        _snack('🔴 Вы в эфире на YouTube!');
+        _snack('Вы в эфире на YouTube!');
       } else if (status.contains('ended')) {
         setState(() => _streaming = false);
       }
     };
   }
 
-  MatchConfig _makeConfig(int seed) => MatchConfig(
-    mode: MatchMode.botvbot,
-    seed: seed,
-    botLevel: BotLevel.hard,
-  );
+  MatchConfig _makeConfig(int seed) =>
+      MatchConfig(mode: MatchMode.botvbot, seed: seed, botLevel: BotLevel.hard);
 
   @override
   void dispose() {
@@ -136,7 +133,10 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: tokens.panel,
-        title: Text('Онлайн-эфир на YouTube', style: TextStyle(color: tokens.ink)),
+        title: Text(
+          'Онлайн-эфир на YouTube',
+          style: TextStyle(color: tokens.ink),
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -146,7 +146,11 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                 'Ключ трансляции из YouTube Studio → «Трансляции» → «Ключ '
                 'трансляции». Релей (server/stream-relay.ts + ffmpeg) должен быть '
                 'развёрнут на сервере.',
-                style: TextStyle(color: tokens.muted, fontSize: 12, height: 1.4),
+                style: TextStyle(
+                  color: tokens.muted,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -282,8 +286,8 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                       Text(
                         state.gameOver
                             ? (state.winner == null
-                                  ? '🤝 Ничья — новая партия…'
-                                  : '🏆 Победил Игрок ${state.winner! + 1} — новая партия…')
+                                  ? 'Ничья — новая партия…'
+                                  : 'Победил Игрок ${state.winner! + 1} — новая партия…')
                             : 'BlockDuel 9×9 · ИИ против ИИ',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -304,6 +308,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
               alignment: Alignment.topLeft,
               child: IconButton(
                 onPressed: () => context.go('/'),
+                tooltip: 'В меню',
                 icon: Icon(Icons.arrow_back, color: tokens.ink),
               ),
             ),

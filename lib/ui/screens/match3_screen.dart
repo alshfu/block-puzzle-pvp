@@ -19,6 +19,7 @@ import '../decor/cell_fx.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
+import '../widgets/icon_title.dart';
 import '../widgets/match3_board_view.dart';
 
 /// Экран режима «Match-3 PvP».
@@ -324,7 +325,7 @@ class _TurnBar extends StatelessWidget {
           state.gameOver
               ? 'Партия завершена'
               : 'Ход: Игрок ${state.current + 1} · осталось ходов: '
-                  '${state.turnsLeft}',
+                    '${state.turnsLeft}',
           textAlign: TextAlign.center,
           style: TextStyle(color: tokens.muted, fontSize: 12),
         ),
@@ -369,9 +370,7 @@ class _PlayerChip extends StatelessWidget {
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: active
-            ? Color.lerp(tokens.panel, color, 0.14)
-            : tokens.panel,
+        color: active ? Color.lerp(tokens.panel, color, 0.14) : tokens.panel,
         borderRadius: BorderRadius.circular(tokens.cardRadius),
         border: Border.all(
           color: active ? color : tokens.line,
@@ -443,7 +442,7 @@ class _ResultOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = winner;
-    final title = w == null ? '🤝 Ничья!' : '🏆 Игрок ${w + 1} победил';
+    final title = w == null ? 'Ничья!' : 'Игрок ${w + 1} победил';
     return Positioned.fill(
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
@@ -464,13 +463,24 @@ class _ResultOverlay extends StatelessWidget {
               color: tokens.panel,
               borderRadius: BorderRadius.circular(tokens.cardRadius),
               border: Border.all(color: tokens.line),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 32,
+                  offset: const Offset(0, 12),
+                ),
+              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
+                IconTitle(
+                  icon: w == null
+                      ? Icons.handshake_outlined
+                      : Icons.emoji_events,
+                  text: title,
+                  center: true,
+                  iconColor: tokens.p0,
                   style: TextStyle(
                     color: tokens.ink,
                     fontSize: 22,
@@ -493,7 +503,10 @@ class _ResultOverlay extends StatelessWidget {
                           side: BorderSide(color: tokens.line),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: Text('В меню', style: TextStyle(color: tokens.ink)),
+                        child: Text(
+                          'В меню',
+                          style: TextStyle(color: tokens.ink),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),

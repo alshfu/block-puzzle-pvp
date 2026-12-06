@@ -34,6 +34,7 @@ import '../../profile/profile_controller.dart';
 import '../../settings/settings_controller.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
+import '../widgets/icon_title.dart';
 import '../widgets/puzzle_board_view.dart';
 import '../widgets/screen_scaffold.dart';
 
@@ -280,8 +281,9 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen>
 
   Widget _buildPlay(BlockDuelTheme theme) {
     final state = ref.watch(puzzleProvider);
-    final ghost =
-        ref.watch(settingsControllerProvider.select((s) => s.ghostEnabled));
+    final ghost = ref.watch(
+      settingsControllerProvider.select((s) => s.ghostEnabled),
+    );
     final vm = ref.read(puzzleProvider.notifier);
 
     final board = PuzzleBoardView(
@@ -338,18 +340,24 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
-                                        flex: 5,
-                                        child: Center(child: board)),
+                                      flex: 5,
+                                      child: Center(child: board),
+                                    ),
                                     const SizedBox(width: 16),
                                     Expanded(
-                                        flex: 4,
-                                        child: SingleChildScrollView(
-                                            child: side)),
+                                      flex: 4,
+                                      child: SingleChildScrollView(child: side),
+                                    ),
                                   ],
                                 ),
                               )
                             : SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  8,
+                                  12,
+                                  12,
+                                ),
                                 child: Column(
                                   children: [
                                     Center(child: board),
@@ -515,24 +523,46 @@ class _SidePanel extends StatelessWidget {
                   onTap: () => onSelect(p.instanceId),
                 ),
               if (state.hand.isEmpty)
-                Text('— рука пуста —',
-                    style: TextStyle(color: theme.muted, fontSize: 12)),
+                Text(
+                  '— рука пуста —',
+                  style: TextStyle(color: theme.muted, fontSize: 12),
+                ),
             ],
           ),
           const SizedBox(height: 14),
           Row(
             children: [
-              _ActBtn(theme: theme, icon: Icons.rotate_right, label: 'Поворот', onTap: onRotate),
+              _ActBtn(
+                theme: theme,
+                icon: Icons.rotate_right,
+                label: 'Поворот',
+                onTap: onRotate,
+              ),
               const SizedBox(width: 8),
-              _ActBtn(theme: theme, icon: Icons.undo, label: 'Отмена', onTap: onUndo),
+              _ActBtn(
+                theme: theme,
+                icon: Icons.undo,
+                label: 'Отмена',
+                onTap: onUndo,
+              ),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              _ActBtn(theme: theme, icon: Icons.lightbulb_outline, label: 'Подсказка', onTap: onHint),
+              _ActBtn(
+                theme: theme,
+                icon: Icons.lightbulb_outline,
+                label: 'Подсказка',
+                onTap: onHint,
+              ),
               const SizedBox(width: 8),
-              _ActBtn(theme: theme, icon: Icons.refresh, label: 'Заново', onTap: onReset),
+              _ActBtn(
+                theme: theme,
+                icon: Icons.refresh,
+                label: 'Заново',
+                onTap: onReset,
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -746,8 +776,11 @@ class _WinOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'Силуэт собран! 🎉',
+              IconTitle(
+                icon: Icons.celebration_outlined,
+                text: 'Силуэт собран!',
+                center: true,
+                iconColor: theme.p0,
                 style: TextStyle(
                   color: theme.ink,
                   fontSize: 26,
@@ -770,7 +803,9 @@ class _WinOverlay extends StatelessWidget {
                       foregroundColor: theme.ink,
                       side: BorderSide(color: theme.line),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 14),
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
                     ),
                     child: const Text('К списку'),
                   ),
@@ -780,7 +815,9 @@ class _WinOverlay extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       backgroundColor: theme.p0,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 14),
+                        horizontal: 24,
+                        vertical: 14,
+                      ),
                     ),
                     child: const Text('Следующий'),
                   ),

@@ -23,6 +23,7 @@ import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
 import '../widgets/coop_board_view.dart';
 import '../widgets/hand_view.dart';
+import '../widgets/icon_title.dart';
 import '../widgets/piece_controls.dart';
 
 /// Доступен ли поворот выбранной фигуры (у неё > 1 уникальной ориентации).
@@ -360,7 +361,10 @@ class _PlayerChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: active ? Color.lerp(tokens.panel, color, 0.14) : tokens.panel,
         borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(color: active ? color : tokens.line, width: active ? 2 : 1),
+        border: Border.all(
+          color: active ? color : tokens.line,
+          width: active ? 2 : 1,
+        ),
         boxShadow: active
             ? [
                 BoxShadow(
@@ -426,8 +430,8 @@ class _ResultOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final winner = state.winner;
     final title = winner == null
-        ? '🤝 Ничья!'
-        : '🏆 ${state.players[winner].name} победил';
+        ? 'Ничья!'
+        : '${state.players[winner].name} победил';
     final scoreText = '${state.players[0].score} : ${state.players[1].score}';
     return Positioned.fill(
       child: TweenAnimationBuilder<double>(
@@ -449,13 +453,24 @@ class _ResultOverlay extends StatelessWidget {
               color: tokens.panel,
               borderRadius: BorderRadius.circular(tokens.cardRadius),
               border: Border.all(color: tokens.line),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 32,
+                  offset: const Offset(0, 12),
+                ),
+              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
+                IconTitle(
+                  icon: winner == null
+                      ? Icons.handshake_outlined
+                      : Icons.emoji_events,
+                  text: title,
+                  center: true,
+                  iconColor: tokens.p0,
                   style: TextStyle(
                     color: tokens.ink,
                     fontSize: 22,
@@ -478,7 +493,10 @@ class _ResultOverlay extends StatelessWidget {
                           side: BorderSide(color: tokens.line),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: Text('В меню', style: TextStyle(color: tokens.ink)),
+                        child: Text(
+                          'В меню',
+                          style: TextStyle(color: tokens.ink),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
