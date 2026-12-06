@@ -93,10 +93,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         backgroundColor: theme.panel,
-        title: Text('Нравится BlockDuel?',
-            style: TextStyle(color: theme.ink)),
+        title: Text('Нравится BlockDuel?', style: TextStyle(color: theme.ink)),
         content: Text(
-          'Оцени игру — это помогает проекту 💛',
+          'Оценка в магазине приложений помогает проекту развиваться.',
           style: TextStyle(color: theme.muted),
         ),
         actions: [
@@ -105,8 +104,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               ctrl.markDismissed();
               Navigator.of(ctx).pop();
             },
-            child: Text('Не предлагать',
-                style: TextStyle(color: theme.muted)),
+            child: Text('Не предлагать', style: TextStyle(color: theme.muted)),
           ),
           TextButton(
             onPressed: () {
@@ -231,6 +229,10 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                   ],
                                 ),
                               ),
+                              if (!_modeOpen) ...[
+                                const _QuickLinks(),
+                                const SizedBox(height: 14),
+                              ],
                               if (!_modeOpen && saved != null) ...[
                                 _ResumeCard(
                                   tokens: tokens,
@@ -264,7 +266,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                 behavior: HitTestBehavior.opaque,
                                 onTap: _onVersionTap,
                                 child: Text(
-                                  'v2.0 · flutter migration'
+                                  'BlockDuel · v2.0'
                                   '${ref.watch(isDeveloperProvider) ? ' · dev' : ''}',
                                   style: TextStyle(
                                     color: tokens.muted,
@@ -334,7 +336,7 @@ class _TopBar extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('🪙', style: TextStyle(fontSize: 14)),
+              Icon(Icons.monetization_on_outlined, size: 16, color: tokens.p0),
               const SizedBox(width: 6),
               Text(
                 '${profile.coins}',
@@ -350,31 +352,8 @@ class _TopBar extends ConsumerWidget {
         const SizedBox(width: 8),
         _IconChip(
           tokens: tokens,
-          emoji: '🌐',
-          onTap: () => context.go('/online'),
-        ),
-        const SizedBox(width: 8),
-        _IconChip(
-          tokens: tokens,
-          emoji: '🎯',
-          onTap: () => context.go('/quests'),
-        ),
-        const SizedBox(width: 8),
-        _IconChip(
-          tokens: tokens,
-          emoji: '🎟',
-          onTap: () => context.go('/season'),
-        ),
-        const SizedBox(width: 8),
-        _IconChip(
-          tokens: tokens,
-          emoji: '🏆',
-          onTap: () => context.go('/achievements'),
-        ),
-        const SizedBox(width: 8),
-        _IconChip(
-          tokens: tokens,
-          emoji: '⚙',
+          icon: Icons.settings_outlined,
+          tooltip: 'Настройки',
           onTap: () => context.go('/settings'),
         ),
       ],
@@ -427,98 +406,68 @@ class _Actions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!modeOpen) {
-      return _HeroButton(tokens: tokens, label: '▶ Играть', onTap: onOpenModes);
+      return _HeroButton(tokens: tokens, label: 'Играть', onTap: onOpenModes);
     }
+    // Группы режимов: (заголовок, [(режим, название, подпись)]).
+    const groups = <(String, List<(GameMode, String, String)>)>[
+      (
+        'Дуэли',
+        [
+          (GameMode.bot, 'С ботом', 'быстрая партия против ИИ'),
+          (GameMode.hotseat, 'Вдвоём', 'hot-seat на одном устройстве'),
+          (GameMode.memoryDuel, 'Memory Duel', 'расставь · запомни · повтори'),
+          (GameMode.match3, 'Match-3 PvP', 'три в ряд, ходы по очереди'),
+          (GameMode.coop, 'Co-op Tetris', 'поле 10×20, ходы по очереди'),
+        ],
+      ),
+      (
+        'Соло и головоломки',
+        [
+          (GameMode.arcade, 'Аркада', 'один на доске — на рекорд'),
+          (
+            GameMode.memorySolo,
+            'Память: соло',
+            'запомни раскладку и собери её',
+          ),
+          (GameMode.puzzle, 'Силуэты', 'собери фигуру по контуру'),
+          (
+            GameMode.tetris,
+            'Классический Tetris',
+            'падающие фигуры · клавиатура/тач',
+          ),
+        ],
+      ),
+      (
+        'Ещё',
+        [
+          (GameMode.botvbot, 'Бот × бот', 'смотри как ИИ играет с ИИ'),
+          (
+            GameMode.showcase,
+            'Авто-шоу',
+            'ИИ играет сам · формат Shorts + запись',
+          ),
+          (GameMode.tutorial, 'Обучение', '5 шагов · награда +50 монет'),
+        ],
+      ),
+    ];
     return Column(
       children: [
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.bot.name),
-          title: 'С ботом',
-          sub: 'быстрая партия против ИИ',
-          primary: true,
-          onTap: () => onStart(GameMode.bot),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.hotseat.name),
-          title: 'Вдвоём',
-          sub: 'hot-seat на одном устройстве',
-          onTap: () => onStart(GameMode.hotseat),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.arcade.name),
-          title: 'Аркада',
-          sub: 'один на доске — на рекорд',
-          onTap: () => onStart(GameMode.arcade),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.botvbot.name),
-          title: 'Бот × бот',
-          sub: 'смотри как ИИ играет с ИИ',
-          onTap: () => onStart(GameMode.botvbot),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.memorySolo.name),
-          title: 'Память: соло',
-          sub: 'запомни раскладку и собери её',
-          onTap: () => onStart(GameMode.memorySolo),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.coop.name),
-          title: 'Co-op Tetris',
-          sub: 'поле 10×20, ходы по очереди',
-          onTap: () => onStart(GameMode.coop),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.memoryDuel.name),
-          title: 'Memory Duel',
-          sub: 'расставь · запомни · повтори',
-          onTap: () => onStart(GameMode.memoryDuel),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.match3.name),
-          title: 'Match-3 PvP',
-          sub: 'три в ряд, ходы по очереди',
-          onTap: () => onStart(GameMode.match3),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.tetris.name),
-          title: 'Классический Tetris',
-          sub: 'падающие фигуры · клавиатура/тач',
-          onTap: () => onStart(GameMode.tetris),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.puzzle.name),
-          title: 'Силуэты',
-          sub: 'собери фигуру по контуру',
-          onTap: () => onStart(GameMode.puzzle),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.showcase.name),
-          title: 'Авто-шоу',
-          sub: 'ИИ играет сам · формат Shorts + запись',
-          onTap: () => onStart(GameMode.showcase),
-        ),
-        _ModeButton(
-          tokens: tokens,
-          icon: modeIcon(GameMode.tutorial.name),
-          title: 'Обучение',
-          sub: '5 шагов · награда +50 🪙',
-          onTap: () => onStart(GameMode.tutorial),
-        ),
-        TextButton(
+        for (final (title, modes) in groups) ...[
+          _SectionLabel(tokens: tokens, text: title),
+          for (final (mode, name, sub) in modes)
+            _ModeButton(
+              tokens: tokens,
+              icon: modeIcon(mode.name),
+              title: name,
+              sub: sub,
+              primary: mode == GameMode.bot,
+              onTap: () => onStart(mode),
+            ),
+        ],
+        TextButton.icon(
           onPressed: onBack,
-          child: Text('← назад', style: TextStyle(color: tokens.muted)),
+          icon: Icon(Icons.arrow_back, size: 18, color: tokens.muted),
+          label: Text('Назад', style: TextStyle(color: tokens.muted)),
         ),
       ],
     );
@@ -539,28 +488,46 @@ class _HeroButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final fg = tokens.kind == Brightness.dark
+        ? const Color(0xFF0B0E13)
+        : Colors.white;
+    return Container(
       width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(tokens.btnRadius),
+        boxShadow: [
+          BoxShadow(
+            color: tokens.p0.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Material(
         color: tokens.p0,
         borderRadius: BorderRadius.circular(tokens.btnRadius),
         child: InkWell(
+          key: const Key('menu-play'),
           borderRadius: BorderRadius.circular(tokens.btnRadius),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: tokens.kind == Brightness.dark
-                      ? const Color(0xFF0B0E13)
-                      : Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: tokens.fontDisplay,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.play_arrow_rounded, color: fg, size: 26),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.3,
+                    fontFamily: tokens.fontDisplay,
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -679,34 +646,108 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// Квадратный чип-иконка (кликабельный).
+/// Квадратный чип-иконка (кликабельный) с подсказкой и семантикой.
 class _IconChip extends StatelessWidget {
   final BlockDuelTheme tokens;
-  final String emoji;
+  final IconData icon;
+  final String tooltip;
   final VoidCallback? onTap;
 
-  const _IconChip({required this.tokens, required this.emoji, this.onTap});
+  const _IconChip({
+    required this.tokens,
+    required this.icon,
+    required this.tooltip,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: tokens.panel,
-      borderRadius: BorderRadius.circular(tokens.btnRadius),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(tokens.btnRadius),
-        onTap: onTap,
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: tokens.panel,
+          borderRadius: BorderRadius.circular(tokens.btnRadius),
+          child: InkWell(
             borderRadius: BorderRadius.circular(tokens.btnRadius),
-            border: Border.all(color: tokens.line),
-          ),
-          child: Center(
-            child: Text(emoji, style: const TextStyle(fontSize: 16)),
+            onTap: onTap,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(tokens.btnRadius),
+                border: Border.all(color: tokens.line),
+              ),
+              child: Icon(icon, size: 20, color: tokens.ink),
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Ряд быстрых переходов под hero: онлайн, квесты, сезон, достижения.
+/// Вынесен из верхней панели — там 7 элементов не помещались на узких экранах.
+class _QuickLinks extends StatelessWidget {
+  const _QuickLinks();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = Theme.of(context).extension<BlockDuelTheme>()!;
+    Widget tile(String id, IconData icon, String label, String route) =>
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Material(
+              color: tokens.panel,
+              borderRadius: BorderRadius.circular(tokens.btnRadius),
+              child: InkWell(
+                key: Key('menu-$id'),
+                borderRadius: BorderRadius.circular(tokens.btnRadius),
+                onTap: () => context.go(route),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(tokens.btnRadius),
+                    border: Border.all(color: tokens.line),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 22, color: tokens.ink),
+                      const SizedBox(height: 4),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: tokens.muted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        tile('online', Icons.public, 'Онлайн', '/online'),
+        tile('quests', Icons.flag_outlined, 'Квесты', '/quests'),
+        tile('season', Icons.workspace_premium_outlined, 'Сезон', '/season'),
+        tile(
+          'achievements',
+          Icons.emoji_events_outlined,
+          'Награды',
+          '/achievements',
+        ),
+      ],
     );
   }
 }
@@ -750,7 +791,7 @@ class _ResumeCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${saved.mode.name} · счёт $scoreText',
+                  '${_modeTitle(saved.mode.name)} · счёт $scoreText',
                   style: TextStyle(color: tokens.muted, fontSize: 12),
                 ),
               ],
@@ -767,6 +808,42 @@ class _ResumeCard extends StatelessWidget {
             tooltip: 'Сбросить',
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Человекочитаемое название режима по id (для карточки «Продолжить»).
+String _modeTitle(String id) => switch (id) {
+  'bot' => 'С ботом',
+  'hotseat' => 'Вдвоём',
+  'arcade' => 'Аркада',
+  'botvbot' => 'Бот × бот',
+  _ => id,
+};
+
+/// Заголовок группы в списке режимов.
+class _SectionLabel extends StatelessWidget {
+  final BlockDuelTheme tokens;
+  final String text;
+
+  const _SectionLabel({required this.tokens, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 0, 8),
+        child: Text(
+          text.toUpperCase(),
+          style: TextStyle(
+            color: tokens.muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+          ),
+        ),
       ),
     );
   }

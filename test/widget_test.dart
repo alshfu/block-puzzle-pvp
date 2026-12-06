@@ -33,6 +33,6 @@ void main() {
       find.text('дуэль на поле 9×9 · ставь, очищай, побеждай'),
       findsOneWidget,
     );
-    expect(find.text('v2.0 · flutter migration'), findsOneWidget);
+    expect(find.text('BlockDuel · v2.0'), findsOneWidget);
   });
 }

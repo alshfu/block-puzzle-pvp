@@ -401,5 +401,60 @@ ThemeData buildThemeData(BlockDuelTheme tokens) {
     scaffoldBackgroundColor: tokens.bg,
     fontFamily: tokens.fontDisplay,
     extensions: [tokens],
+    // Единый «продуктовый» baseline для Material-компонентов: диалоги,
+    // снэкбары, кнопки и подсказки берут радиусы/цвета из токенов темы, а не
+    // из дефолтов Material (иначе они выбиваются из дизайна).
+    visualDensity: VisualDensity.standard,
+    dividerColor: tokens.line,
+    splashFactory: InkRipple.splashFactory,
+    dialogTheme: DialogThemeData(
+      backgroundColor: tokens.panel,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        side: BorderSide(color: tokens.line),
+      ),
+      titleTextStyle: TextStyle(
+        color: tokens.ink,
+        fontFamily: tokens.fontDisplay,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+      ),
+      contentTextStyle: TextStyle(color: tokens.muted, fontSize: 14),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: tokens.panel2,
+      contentTextStyle: TextStyle(color: tokens.ink, fontSize: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.btnRadius),
+        side: BorderSide(color: tokens.line),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.btnRadius),
+        ),
+        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.btnRadius),
+        ),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: tokens.panel2,
+        borderRadius: BorderRadius.circular(tokens.miniRadius + 2),
+        border: Border.all(color: tokens.line),
+      ),
+      textStyle: TextStyle(color: tokens.ink, fontSize: 12),
+    ),
   );
 }

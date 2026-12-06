@@ -42,7 +42,7 @@ void main() {
 
   testWidgets('pilot: меню → профиль → достижения → возврат', (tester) async {
     await _pumpApp(tester);
-    expect(find.text('v2.0 · flutter migration'), findsOneWidget);
+    expect(find.text('BlockDuel · v2.0'), findsOneWidget);
 
     // Профиль открывается и возвращается.
     await tester.tap(find.text('Игрок'));
@@ -52,12 +52,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Достижения открываются и возвращаются.
-    await tester.tap(find.text('🏆'));
+    await tester.tap(find.byKey(const Key('menu-achievements')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Достижения'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
-    expect(find.text('v2.0 · flutter migration'), findsOneWidget);
+    expect(find.text('BlockDuel · v2.0'), findsOneWidget);
   });
 
   testWidgets('pilot: hot-seat — выбор фигуры и постановка на доску', (
@@ -66,7 +66,7 @@ void main() {
     await _pumpApp(tester);
 
     // Меню → Играть → Вдвоём (детерминированный режим без бота).
-    await tester.tap(find.text('▶ Играть'));
+    await tester.tap(find.byKey(const Key('menu-play')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Вдвоём'));
     // На игровом экране крутится blitz-таймер → pumpAndSettle зависнет;
@@ -98,6 +98,6 @@ void main() {
     // Возврат в меню.
     await tester.tap(find.text('← меню'));
     await tester.pumpAndSettle();
-    expect(find.text('v2.0 · flutter migration'), findsOneWidget);
+    expect(find.text('BlockDuel · v2.0'), findsOneWidget);
   });
 }
