@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../storage/prefs.dart';
+import '../../util/log.dart';
 import 'memory_solo_puzzle.dart';
 
 /// Репозиторий рекордов Memory Solo поверх [SharedPreferences].
@@ -38,7 +39,8 @@ class MemorySoloStore {
         if (v is num) result[diff] = v.toInt();
       }
       return result;
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('memorySolo.load', e, st);
       return const {};
     }
   }

@@ -19,6 +19,7 @@ import 'app.dart';
 import 'firebase_options.dart';
 import 'storage/prefs.dart';
 import 'storage/ts_import.dart';
+import 'util/log.dart';
 
 /// Запускает приложение: грузит хранилище, поднимает Firebase (мягко) и
 /// DI-корень MVVM. Сбой инициализации Firebase не валит приложение — авторизация
@@ -33,7 +34,8 @@ Future<void> main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-  } catch (_) {
+  } catch (e, st) {
+    logSwallowed('firebase.init', e, st);
     // Нативная платформа без конфигурации / офлайн — продолжаем без Firebase.
   }
   runApp(

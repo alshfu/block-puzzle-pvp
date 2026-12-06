@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../profile/profile_controller.dart';
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'powerups.dart';
 
 /// ViewModel инвентаря power-ups (id → количество).
@@ -28,7 +29,8 @@ class InventoryController extends Notifier<Map<String, int>> {
       return (jsonDecode(raw) as Map<String, dynamic>).map(
         (k, v) => MapEntry(k, (v as num).toInt()),
       );
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('inventory.load', e, st);
       return {};
     }
   }

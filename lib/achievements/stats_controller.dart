@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'achievement.dart';
 
 /// ViewModel накопительной статистики.
@@ -24,7 +25,8 @@ class StatsController extends Notifier<Stats> {
     if (raw == null) return Stats.initial;
     try {
       return Stats.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('stats.load', e, st);
       return Stats.initial;
     }
   }
@@ -109,7 +111,10 @@ class StatsController extends Notifier<Stats> {
     // Макс. серия побед подряд над одним соперником (для on_rm_*/on_dom_*).
     // Считаем по НЕПРЕРЫВНОЙ серии opWinStreak, а не по кумулятивным победам —
     // иначе чередование W/L давало бы ложные unlock'и.
-    final rematchStreak = math.max(state.onlineMaxRematchWinStreak, opWinStreak);
+    final rematchStreak = math.max(
+      state.onlineMaxRematchWinStreak,
+      opWinStreak,
+    );
 
     // Реванш (on_revenge): победа над соперником, которому в ПРОШЛЫЙ раз проиграли.
     final isRevenge = won && !isNewOpponent && op.lastResult == 'loss';

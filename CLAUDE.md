@@ -11,7 +11,7 @@
 - **Основное приложение — Dart + Flutter** (миграция с TS/React завершена, фазы 0–8 в `MIGRATION_FLUTTER.md` закрыты). Flutter-проект живёт в **корне** репозитория (`lib/`, `test/`, `web/`, `pubspec.yaml`, `android/`, `ios/`, `macos/`, `integration_test/`, `assets/`). Версия `2.0.0+1`, Flutter 3.44 / Riverpod 3.3 / Flame 1.37. IDE — **IntelliJ IDEA Ultimate**.
 - **Прод переключён на Flutter Web (cut-over 2026-06-10):** GitHub Pages отдаёт сборку `npm run deploy:flutter`. Откат на TS-сборку — `npm run deploy` (см. `DEPLOY.md`).
 - **Старый TS/React-фронт** — в `legacy-ts/` (бывший `src/`), ретайрнут как UI, **но `legacy-ts/core` остаётся живой зависимостью Node-сервера** `server/` (прод-бэкенд PvP на VPS).
-- Фазы 1–4 ТЗ реализованы: ядро, UI, vs Bot (3 уровня), Hot-seat, онлайн PvP, прогрессия, магазин, ~120 ачивок. В работе — macOS-сборка (auth ждёт значений из Firebase Console, см. `MACOS_AUTH_SETUP.md`); релиз v2.0.0 отложен.
+- Фазы 1–4 ТЗ реализованы (Фазы 5–11 — режимы-платформа, Силуэты, монетизация, rollout — закрыты локально): ядро, UI, vs Bot (3 уровня), Hot-seat, онлайн PvP, прогрессия, магазин, ~120 ачивок. В работе — macOS-сборка (auth ждёт значений из Firebase Console, см. `MACOS_AUTH_SETUP.md`); релиз v2.0.0 отложен.
 
 ### Слои и ключевые файлы (Flutter, актуально)
 
@@ -24,8 +24,8 @@
 - **Онлайн PvP** — `lib/online/` (wire-протокол, маппинг в GameState) ↔ `server/{index.ts,lobby.ts,room.ts,leaderboard.ts,limits.ts}` (Node WS на VPS, server-authoritative, ELO K=24, **импортирует `legacy-ts/core`**).
 - **Auth + sync** — `lib/auth/` + `lib/firebase_options.dart` (Google sign-in через Firebase, проект `blockduel-web`, Firestore cross-device sync; правила — `firestore.rules`).
 - **Хранилище** — `lib/storage/` (profile, stats, settings, saveGame; детерминистичный resume 7-bag).
-- **Tests** — `test/` — **233 теста** (core, modes, game, online, achievements, audio, decor, pilot…), включая golden-тесты детерминизма **бит-в-бит с TS-ядром** (`test/golden/determinism_golden_test.dart`, `test/core/rng_golden_test.dart`) и тесты режимов (`test/modes/`). Плюс `integration_test/`.
-- **Legacy-TS тесты** — `tests/` Vitest, 8 файлов, **55 тестов** (покрывают `legacy-ts/core` + серверную логику; гоняются `npm test`).
+- **Tests** — `test/` — **426 тестов** (core, modes, game, online, achievements, audio, decor, pilot…), включая golden-тесты детерминизма **бит-в-бит с TS-ядром** (`test/golden/determinism_golden_test.dart`, `test/core/rng_golden_test.dart`) и тесты режимов (`test/modes/`). Плюс `integration_test/`.
+- **Legacy-TS тесты** — `tests/` Vitest, 12 файлов, **96 тестов** (покрывают `legacy-ts/core` + серверную логику; гоняются `npm test`).
 - **Tools** — `tools/bot-sim.ts` (калибровка бота, по TS-ядру), `tools/gen_test_plan.py` (QA-планы в `qa/`), `tools/pentest_local.mjs`.
 - **PartyKit-вариант** — `party/*.ts` + `partykit.json` сохранены как инертная опция, не задействованы (онлайн крутится на собственном VPS). Пакет `partykit` удалён из зависимостей (тянул уязвимый undici); для реанимации варианта — `npm i -D partykit` и вернуть скрипты `party:dev`/`party:deploy`.
 - **Legacy** — `legacy/blockduel-demo.html` и `legacy/blockduel-jsx-prototype/` — инертный визуальный референс, не в сборке (`legacy/README.md`); `legacy-ts/` — бывший фронт, см. выше.
@@ -36,7 +36,7 @@
 ```bash
 # Flutter (основное приложение) — из корня
 flutter run -d chrome          # dev-запуск Web
-flutter test                   # 233 теста
+flutter test                   # 426 тестов
 flutter analyze                # статический анализ
 npm run build:flutter          # release-сборка Web (PARTY_HOST=pvp.alshfu.com)
 npm run deploy:flutter         # build + gh-pages → прод Pages (~30 сек)
@@ -45,7 +45,7 @@ npm run run:macos:prod         # flutter run -d macos с прод PARTY_HOST
 npm run deploy:rules           # firebase deploy --only firestore:rules
 
 # Legacy-TS ядро + сервер
-npm test                       # Vitest (one-shot, 55 тестов: ядро + сервер)
+npm test                       # Vitest (one-shot, 96 тестов: ядро + сервер)
 npm run typecheck              # tsc -b --noEmit
 npm run server:dev             # локальный WS-сервер (PORT=1999)
 npm run server:start           # то же, для прода (systemd на VPS)

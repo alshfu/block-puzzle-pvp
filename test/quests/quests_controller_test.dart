@@ -28,7 +28,19 @@ void main() {
     final c = await _container();
     final ctrl = c.read(questsControllerProvider.notifier);
     for (var i = 0; i < 5; i++) {
-      ctrl.recordEvent(const QuestEvent(won: true, clears: 3));
+      // Событие затрагивает ВСЕ метрики: набор квестов недели/сезона выбирается
+      // по дате (pickQuests), и тест не должен зависеть от того, какие выпали.
+      ctrl.recordEvent(
+        const QuestEvent(
+          won: true,
+          perfect: true,
+          vsHardBot: true,
+          online: true,
+          onlineWin: true,
+          clears: 3,
+          winStreak: 3,
+        ),
+      );
     }
     final s = c.read(questsControllerProvider);
     final wkTotal = s.weekly.progress.values.fold<int>(0, (a, b) => a + b);
@@ -40,7 +52,9 @@ void main() {
   test('refreshPeriods в тот же период идемпотентен (прогресс цел)', () async {
     final c = await _container();
     final ctrl = c.read(questsControllerProvider.notifier);
-    ctrl.recordEvent(const QuestEvent(won: true, clears: 2));
+    ctrl.recordEvent(
+      const QuestEvent(won: true, perfect: true, onlineWin: true, clears: 2),
+    );
     final before = c.read(questsControllerProvider);
     ctrl.refreshPeriods(); // тот же период — не должно сбросить
     final after = c.read(questsControllerProvider);

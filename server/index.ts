@@ -183,6 +183,20 @@ wss.on("connection", (ws: WebSocket, _req: IncomingMessage, route: Route) => {
   }
 });
 
+// Hardening-предупреждения: безопасность прода держится на env-переменных,
+// поэтому при старте явно сообщаем, если они не заданы (поведение не меняем,
+// чтобы не сломать ещё не обновлённых клиентов).
+if (ALLOWED_ORIGINS.length === 0) {
+  console.warn(
+    "[server] WARN: ALLOWED_ORIGINS не задан — принимаются все Origin (риск CSWSH). См. DEPLOY.md",
+  );
+}
+if (process.env.REQUIRE_ROOM_TOKEN !== "1") {
+  console.warn(
+    "[server] WARN: REQUIRE_ROOM_TOKEN != 1 — roomToken не обязателен. См. DEPLOY.md",
+  );
+}
+
 httpServer.listen(PORT, () => {
   console.log(`[server] listening on :${PORT} (leaderboard at ${LEADERBOARD_FILE})`);
 });

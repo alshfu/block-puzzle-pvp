@@ -20,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../achievements/achievements_controller.dart';
 import '../profile/profile_controller.dart';
 import '../settings/settings_controller.dart';
+import '../util/log.dart';
 import 'auth_controller.dart';
 import 'cloud_repo.dart';
 import 'cloud_snapshot.dart';
@@ -84,7 +85,8 @@ class SyncController extends Notifier<SyncStatus> {
       }
       await _push(uid);
       state = SyncStatus.synced;
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('sync', e, st);
       state = SyncStatus.error;
     } finally {
       _pulling = false;
@@ -112,7 +114,8 @@ class SyncController extends Notifier<SyncStatus> {
       );
       await ref.read(cloudRepoProvider).save(uid, snap.toJson());
       if (state != SyncStatus.syncing) state = SyncStatus.synced;
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('sync#2', e, st);
       state = SyncStatus.error;
     }
   }

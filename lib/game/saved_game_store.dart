@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'saved_game.dart';
 
 /// Ключ слота сохранённой партии.
@@ -33,7 +34,8 @@ class SavedGameStore {
     if (raw == null) return null;
     try {
       return SavedGame.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('savedGame.load', e, st);
       return null;
     }
   }

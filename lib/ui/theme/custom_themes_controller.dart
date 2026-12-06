@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../storage/prefs.dart';
+import '../../util/log.dart';
 import '../design_tokens.dart';
 import 'custom_theme.dart';
 import 'theme_controller.dart';
@@ -84,7 +85,8 @@ class CustomThemesController extends Notifier<CustomThemesState> {
       for (final t in (json['themes'] as List? ?? [])) {
         try {
           themes.add(CustomTheme.fromJson(t as Map<String, dynamic>));
-        } catch (_) {
+        } catch (e, st) {
+          logSwallowed('customThemes.load', e, st);
           // битая тема — пропускаем
         }
       }
@@ -93,7 +95,8 @@ class CustomThemesController extends Notifier<CustomThemesState> {
         equippedId: json['equipped'] as String?,
         unlocked: unlocked,
       );
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('customThemes.load#2', e, st);
       return CustomThemesState(
         themes: const [],
         equippedId: null,
@@ -103,7 +106,9 @@ class CustomThemesController extends Notifier<CustomThemesState> {
   }
 
   void _persist() {
-    ref.read(sharedPreferencesProvider).setString(
+    ref
+        .read(sharedPreferencesProvider)
+        .setString(
           PrefKeys.customThemes,
           jsonEncode({
             'themes': [for (final t in state.themes) t.toJson()],
@@ -114,10 +119,9 @@ class CustomThemesController extends Notifier<CustomThemesState> {
 
   /// Помечает конструктор как разблокированный (вызывающий уже списал кристаллы).
   void unlock() {
-    ref.read(sharedPreferencesProvider).setString(
-          PrefKeys.themeBuilderUnlocked,
-          '1',
-        );
+    ref
+        .read(sharedPreferencesProvider)
+        .setString(PrefKeys.themeBuilderUnlocked, '1');
     state = state.copyWith(unlocked: true);
   }
 
@@ -137,7 +141,10 @@ class CustomThemesController extends Notifier<CustomThemesState> {
 
   /// Удаляет тему [id] (если была надета — снимает).
   void delete(String id) {
-    final list = [for (final t in state.themes) if (t.id != id) t];
+    final list = [
+      for (final t in state.themes)
+        if (t.id != id) t,
+    ];
     final clear = state.equippedId == id;
     state = state.copyWith(themes: list, clearEquipped: clear);
     _persist();
@@ -160,8 +167,8 @@ class CustomThemesController extends Notifier<CustomThemesState> {
 /// Провайдер ViewModel кастомных тем.
 final customThemesControllerProvider =
     NotifierProvider<CustomThemesController, CustomThemesState>(
-  CustomThemesController.new,
-);
+      CustomThemesController.new,
+    );
 
 /// Активные токены темы: надетая кастомная (если есть) либо текущий пресет.
 /// `app.dart` строит `ThemeData` именно из них.

@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../profile/profile_controller.dart';
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'quest.dart';
 
 /// Дней с эпохи (UTC) для вычисления ключей периодов.
@@ -85,7 +86,8 @@ class QuestsController extends Notifier<QuestsState> {
           jsonDecode(raw) as Map<String, dynamic>,
         );
         if (loaded.periodKey == currentKey) return loaded;
-      } catch (_) {
+      } catch (e, st) {
+        logSwallowed('quests.load', e, st);
         // повреждено — пересоздадим
       }
     }

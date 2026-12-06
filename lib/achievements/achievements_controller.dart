@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../profile/profile_controller.dart';
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'achievement.dart';
 import 'definitions.dart';
 import 'engine.dart';
@@ -43,7 +44,8 @@ class AchievementsController extends Notifier<Map<String, AchProgress>> {
         for (final e in (decoded as Map<String, dynamic>).entries)
           e.key: AchProgress.fromJson((e.value as Map).cast<String, dynamic>()),
       };
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('achievements.load', e, st);
       return {};
     }
   }

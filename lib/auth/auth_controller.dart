@@ -19,6 +19,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../util/log.dart';
+
 /// Минимальные данные вошедшего пользователя.
 class AuthUser {
   final String uid;
@@ -122,7 +124,10 @@ class AuthController extends Notifier<AuthState> {
     } on GoogleSignInException catch (e) {
       // Пользователь закрыл диалог — не показываем как ошибку.
       final canceled = e.code == GoogleSignInExceptionCode.canceled;
-      state = state.copyWith(busy: false, error: canceled ? null : _humanError(e));
+      state = state.copyWith(
+        busy: false,
+        error: canceled ? null : _humanError(e),
+      );
     } catch (e) {
       state = state.copyWith(busy: false, error: _humanError(e));
     }
@@ -161,7 +166,8 @@ class AuthController extends Notifier<AuthState> {
         await GoogleSignIn.instance.signOut();
       }
       await FirebaseAuth.instance.signOut();
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('auth.signOut', e, st);
       // игнорируем — состояние обновит authStateChanges
     }
   }

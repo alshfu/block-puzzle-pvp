@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'settings.dart';
 
 /// ViewModel пользовательских настроек.
@@ -23,7 +24,8 @@ class SettingsController extends Notifier<Settings> {
     if (raw == null) return Settings.initial;
     try {
       return Settings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('settings.load', e, st);
       return Settings.initial;
     }
   }

@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../profile/profile_controller.dart';
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'daily.dart';
 
 /// Ключ хранилища состояния ежедневных квестов.
@@ -40,7 +41,8 @@ class DailyController extends Notifier<DailyState> {
           jsonDecode(raw) as Map<String, dynamic>,
         );
         if (loaded.dayKey == today) return loaded;
-      } catch (_) {
+      } catch (e, st) {
+        logSwallowed('daily.load', e, st);
         // повреждено — пересоздадим
       }
     }

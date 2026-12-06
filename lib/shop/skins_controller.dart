@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../profile/profile_controller.dart';
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'skins.dart';
 
 /// Состояние скинов: купленные + надетый.
@@ -60,7 +61,8 @@ class SkinsController extends Notifier<PlayerSkins> {
     if (raw == null) return PlayerSkins.initial;
     try {
       return PlayerSkins.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
+    } catch (e, st) {
+      logSwallowed('skins.load', e, st);
       return PlayerSkins.initial;
     }
   }
