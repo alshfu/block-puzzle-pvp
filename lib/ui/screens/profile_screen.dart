@@ -44,7 +44,33 @@ class ProfileScreen extends ConsumerWidget {
       onBack: () => context.go('/'),
       children: [
         Center(
-          child: AvatarView(value: profile.avatar, size: 64, color: theme.p0),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: theme.panel,
+              border: Border.all(color: theme.p0, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: theme.p0.withValues(alpha: 0.25),
+                  blurRadius: 18,
+                ),
+              ],
+            ),
+            child: AvatarView(value: profile.avatar, size: 64, color: theme.p0),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: Text(
+            '${profile.nick} · ур. ${profile.level}',
+            style: TextStyle(
+              color: theme.ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              fontFamily: theme.fontDisplay,
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         Wrap(
@@ -86,7 +112,7 @@ class ProfileScreen extends ConsumerWidget {
           theme: theme,
           rows: [
             ('Уровень', '${profile.level}'),
-            ('Монеты', '${profile.coins} 🪙'),
+            ('Монеты', '${profile.coins}'),
             ('Партий', '${stats.games}'),
             ('Побед', '${stats.wins}'),
             ('Винрейт', '$winrate%'),
@@ -108,11 +134,16 @@ class ProfileScreen extends ConsumerWidget {
         const SizedBox(height: 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(theme.btnRadius),
-          child: LinearProgressIndicator(
-            value: xpRatio,
-            minHeight: 10,
-            backgroundColor: theme.panel2,
-            valueColor: AlwaysStoppedAnimation<Color>(theme.p0),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: xpRatio.toDouble()),
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, _) => LinearProgressIndicator(
+              value: v,
+              minHeight: 10,
+              backgroundColor: theme.panel2,
+              valueColor: AlwaysStoppedAnimation<Color>(theme.p0),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -124,7 +155,7 @@ class ProfileScreen extends ConsumerWidget {
         const SizedBox(height: 20),
         OutlinedButton.icon(
           onPressed: () => context.go('/stats'),
-          icon: const Text('📊', style: TextStyle(fontSize: 18)),
+          icon: const Icon(Icons.bar_chart, size: 20),
           label: const Text('Подробная статистика'),
           style: OutlinedButton.styleFrom(
             foregroundColor: theme.ink,
@@ -156,25 +187,37 @@ class _AvatarChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: theme.panel,
-          borderRadius: BorderRadius.circular(theme.btnRadius),
-          border: Border.all(
-            color: selected ? theme.p0 : theme.line,
-            width: selected ? 2 : 1,
+    final radius = BorderRadius.circular(theme.btnRadius);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Аватар $value',
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: selected
+                ? Color.alphaBlend(
+                    theme.p0.withValues(alpha: 0.12),
+                    theme.panel,
+                  )
+                : theme.panel,
+            borderRadius: radius,
+            border: Border.all(
+              color: selected ? theme.p0 : theme.line,
+              width: selected ? 2 : 1,
+            ),
           ),
-        ),
-        child: Center(
-          child: AvatarView(
-            value: value,
-            size: 24,
-            color: selected ? theme.p0 : theme.ink,
+          child: Center(
+            child: AvatarView(
+              value: value,
+              size: 24,
+              color: selected ? theme.p0 : theme.ink,
+            ),
           ),
         ),
       ),
@@ -201,7 +244,7 @@ class _NextRewardCard extends StatelessWidget {
       return _wrap(
         context,
         Text(
-          'Максимальный уровень достигнут 🏆',
+          'Максимальный уровень достигнут',
           style: TextStyle(color: theme.ink, fontWeight: FontWeight.w700),
         ),
       );
@@ -209,8 +252,8 @@ class _NextRewardCard extends StatelessWidget {
     final next = level + 1;
     final reward = rewardForLevel(next);
     final parts = <String>[
-      if (reward.coins > 0) '+${reward.coins} 🪙',
-      if (reward.crystals > 0) '+${reward.crystals} 💎',
+      if (reward.coins > 0) '+${reward.coins} монет',
+      if (reward.crystals > 0) '+${reward.crystals} кристаллов',
       if (reward.unlock == mirrorPiecesUnlock) 'зеркальный набор фигур',
     ];
     return _wrap(
@@ -242,7 +285,7 @@ class _NextRewardCard extends StatelessWidget {
     ),
     child: Row(
       children: [
-        const Text('🎁', style: TextStyle(fontSize: 22)),
+        Icon(Icons.card_giftcard, size: 24, color: theme.p0),
         const SizedBox(width: 12),
         Expanded(child: child),
       ],
@@ -268,23 +311,26 @@ class _StatPanel extends StatelessWidget {
       ),
       child: Column(
         children: [
-          for (final r in rows)
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: theme.line),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 9),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(r.$1, style: TextStyle(color: theme.muted)),
+                  Text(rows[i].$1, style: TextStyle(color: theme.muted)),
                   Text(
-                    r.$2,
+                    rows[i].$2,
                     style: TextStyle(
                       color: theme.ink,
                       fontWeight: FontWeight.w700,
+                      fontFamily: theme.fontMono,
                     ),
                   ),
                 ],
               ),
             ),
+          ],
         ],
       ),
     );

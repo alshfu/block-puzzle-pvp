@@ -49,9 +49,19 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         // Кошелёк.
         Row(
           children: [
-            _Wallet(theme: t, label: '🪙 ${profile.coins}'),
+            _Wallet(
+              theme: t,
+              icon: Icons.monetization_on_outlined,
+              value: '${profile.coins}',
+              tooltip: 'Монеты',
+            ),
             const SizedBox(width: 8),
-            _Wallet(theme: t, label: '💎 ${profile.crystals}'),
+            _Wallet(
+              theme: t,
+              icon: Icons.diamond_outlined,
+              value: '${profile.crystals}',
+              tooltip: 'Кристаллы',
+            ),
           ],
         ),
         const SizedBox(height: 4),
@@ -65,21 +75,24 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           children: [
             _Tab(
               theme: t,
-              label: '💎 Power-ups',
+              icon: Icons.bolt,
+              label: 'Бонусы',
               active: _tab == 0,
               onTap: () => setState(() => _tab = 0),
             ),
             const SizedBox(width: 8),
             _Tab(
               theme: t,
-              label: '🪙 Скины',
+              icon: Icons.palette_outlined,
+              label: 'Скины',
               active: _tab == 1,
               onTap: () => setState(() => _tab = 1),
             ),
             const SizedBox(width: 8),
             _Tab(
               theme: t,
-              label: '💎 Кристаллы',
+              icon: Icons.diamond_outlined,
+              label: 'Кристаллы',
               active: _tab == 2,
               onTap: () => setState(() => _tab = 2),
             ),
@@ -108,7 +121,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           description: '${p.description}\n${p.hint}',
           action: _BuyButton(
             theme: t,
-            label: '💎 ${p.price}',
+            label: '${p.price}',
+            icon: Icons.diamond_outlined,
             enabled: profile.crystals >= p.price,
             onTap: () =>
                 ref.read(inventoryControllerProvider.notifier).buy(p.id),
@@ -149,9 +163,10 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       for (final pack in crystalPacks)
         _ShopCard(
           theme: t,
-          leading: const Text('💎', style: TextStyle(fontSize: 28)),
+          leading: Icon(Icons.diamond_outlined, size: 28, color: t.p1),
           ownedLabel: pack.bestValue ? 'выгодно' : null,
-          title: '${pack.total} 💎'
+          title:
+              '${pack.total} кристаллов'
               '${pack.bonusCrystals > 0 ? '  +${pack.bonusPercent}%' : ''}',
           description: pack.bonusCrystals > 0
               ? '${pack.baseCrystals} + ${pack.bonusCrystals} бонус'
@@ -202,34 +217,56 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     }
     return _BuyButton(
       theme: t,
-      label: '🪙 ${s.price}',
+      label: '${s.price}',
+      icon: Icons.monetization_on_outlined,
       enabled: coins >= s.price,
       onTap: () => notifier.buy(s.id),
     );
   }
 }
 
-/// Чип кошелька.
+/// Чип кошелька: иконка валюты + значение.
 class _Wallet extends StatelessWidget {
   final BlockDuelTheme theme;
-  final String label;
-  const _Wallet({required this.theme, required this.label});
+  final IconData icon;
+  final String value;
+  final String tooltip;
+  const _Wallet({
+    required this.theme,
+    required this.icon,
+    required this.value,
+    required this.tooltip,
+  });
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-    decoration: BoxDecoration(
-      color: theme.panel,
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      border: Border.all(color: theme.line),
-    ),
-    child: Text(
-      label,
-      style: TextStyle(
-        color: theme.ink,
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        fontFamily: theme.fontMono,
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Semantics(
+      label: '$tooltip: $value',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: theme.panel,
+          borderRadius: BorderRadius.circular(theme.btnRadius),
+          border: Border.all(color: theme.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: theme.p0),
+            const SizedBox(width: 6),
+            Text(
+              value,
+              style: TextStyle(
+                color: theme.ink,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                fontFamily: theme.fontMono,
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -238,44 +275,69 @@ class _Wallet extends StatelessWidget {
 /// Таб магазина.
 class _Tab extends StatelessWidget {
   final BlockDuelTheme theme;
+  final IconData icon;
   final String label;
   final bool active;
   final VoidCallback onTap;
 
   const _Tab({
     required this.theme,
+    required this.icon,
     required this.label,
     required this.active,
     required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Material(
-      color: active ? theme.p0 : theme.panel,
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(theme.btnRadius),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(theme.btnRadius),
-            border: active ? null : Border.all(color: theme.line),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: active ? theme.bg : theme.ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final fg = active
+        ? (theme.kind == Brightness.dark ? theme.bg : Colors.white)
+        : theme.ink;
+    final radius = BorderRadius.circular(theme.btnRadius);
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: active,
+        label: label,
+        child: Material(
+          color: active ? theme.p0 : theme.panel,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: active ? null : Border.all(color: theme.line),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 16, color: fg),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Карточка товара магазина.
@@ -310,8 +372,18 @@ class _ShopCard extends StatelessWidget {
         children: [
           Column(
             children: [
-              leading,
-              if (ownedLabel != null)
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.ink.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(theme.btnRadius),
+                ),
+                child: leading,
+              ),
+              if (ownedLabel != null) ...[
+                const SizedBox(height: 4),
                 Text(
                   ownedLabel!,
                   style: TextStyle(
@@ -320,6 +392,7 @@ class _ShopCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(width: 12),
@@ -350,10 +423,11 @@ class _ShopCard extends StatelessWidget {
   }
 }
 
-/// Кнопка покупки/действия.
+/// Кнопка покупки/действия: подпись + необязательная иконка валюты.
 class _BuyButton extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
+  final IconData? icon;
   final bool enabled;
   final VoidCallback onTap;
 
@@ -362,26 +436,51 @@ class _BuyButton extends StatelessWidget {
     required this.label,
     required this.enabled,
     required this.onTap,
+    this.icon,
   });
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: enabled ? theme.p0 : theme.panel2,
-    borderRadius: BorderRadius.circular(theme.btnRadius),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      onTap: enabled ? onTap : null,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: enabled ? theme.bg : theme.muted,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final fg = !enabled
+        ? theme.muted
+        : (theme.kind == Brightness.dark ? theme.bg : Colors.white);
+    final radius = BorderRadius.circular(theme.btnRadius);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Material(
+        color: enabled ? theme.p0 : theme.panel2,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          mouseCursor: enabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.forbidden,
+          onTap: enabled ? onTap : null,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36, minWidth: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 15, color: fg),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
