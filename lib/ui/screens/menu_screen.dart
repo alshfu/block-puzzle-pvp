@@ -193,7 +193,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       backgroundColor: tokens.bg,
       body: Stack(
         children: [
-          const ThemeBackdrop(),
+          const ThemeBackdrop(hero: true),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -307,7 +307,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       backgroundColor: tokens.bg,
       body: Stack(
         children: [
-          const ThemeBackdrop(),
+          const ThemeBackdrop(hero: true),
           SafeArea(
             child: Center(
               child: ConstrainedBox(

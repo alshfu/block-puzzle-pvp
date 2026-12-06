@@ -34,8 +34,14 @@ import 'cartoon_pony.dart';
 
 /// Анимированный фон, переключающийся по текущей теме.
 class ThemeBackdrop extends ConsumerStatefulWidget {
+  /// Рисовать ли «геройские» элементы night-темы (эмблема-ромб и луч).
+  ///
+  /// Только для главного меню: на экранах с контентом они просвечивают сквозь
+  /// прозрачные шапки/вкладки и перекрывают текст.
+  final bool hero;
+
   /// Создаёт фон.
-  const ThemeBackdrop({super.key});
+  const ThemeBackdrop({super.key, this.hero = false});
 
   @override
   ConsumerState<ThemeBackdrop> createState() => _ThemeBackdropState();
@@ -106,7 +112,7 @@ class _ThemeBackdropState extends ConsumerState<ThemeBackdrop>
       child: RepaintBoundary(
         child: switch (themeId) {
           ThemeId.candy => _candy(tokens),
-          ThemeId.night => _night(tokens),
+          ThemeId.night => _night(tokens, hero: widget.hero),
           ThemeId.neutral => _neutral(),
         },
       ),
@@ -266,7 +272,7 @@ class _ThemeBackdropState extends ConsumerState<ThemeBackdrop>
 
   // ── Night ────────────────────────────────────────────────────────────────
 
-  Widget _night(BlockDuelTheme tokens) => DecoratedBox(
+  Widget _night(BlockDuelTheme tokens, {required bool hero}) => DecoratedBox(
     decoration: const BoxDecoration(
       gradient: RadialGradient(
         center: Alignment(0, -1),
@@ -284,6 +290,7 @@ class _ThemeBackdropState extends ConsumerState<ThemeBackdrop>
           accent: tokens.p0,
           grid: tokens.p1,
           seconds: _clock.value,
+          hero: hero,
         ),
         size: Size.infinite,
       ),
@@ -533,6 +540,7 @@ class _NightPainter extends CustomPainter {
   final Color accent;
   final Color grid;
   final double seconds;
+  final bool hero;
 
   const _NightPainter({
     required this.buildings,
@@ -540,13 +548,16 @@ class _NightPainter extends CustomPainter {
     required this.accent,
     required this.grid,
     required this.seconds,
+    required this.hero,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     _paintStars(canvas, size);
-    _paintBeam(canvas, size);
-    _paintEmblem(canvas, size);
+    if (hero) {
+      _paintBeam(canvas, size);
+      _paintEmblem(canvas, size);
+    }
     _paintSkyline(canvas, size);
     _paintGrid(canvas, size);
   }
