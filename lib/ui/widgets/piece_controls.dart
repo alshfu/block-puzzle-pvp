@@ -2,8 +2,8 @@
 ///
 /// За что отвечает файл:
 ///   Переиспользуемая «панель управления» для режимов с постановкой фигур
-///   тапом (Co-op Tetris, Memory Solo, Memory Duel): кнопки «↻ повернуть» и
-///   «✕ снять» при выбранной фигуре, иначе — подсказка-инструкция. Делает
+///   тапом (Co-op Tetris, Memory Solo, Memory Duel): кнопки «Повернуть» и
+///   «Снять» (с иконками) при выбранной фигуре, иначе — подсказка-инструкция. Делает
 ///   поворот фигуры явным и обнаруживаемым (в отличие от скрытого «тапни по
 ///   выбранной фигуре в руке»), как на главном экране 9×9.
 ///
@@ -67,7 +67,7 @@ class PieceControls extends StatelessWidget {
           _Btn(
             theme: theme,
             icon: Icons.rotate_right_rounded,
-            label: 'повернуть',
+            label: 'Повернуть',
             primary: true,
             onTap: canRotate ? onRotate : null,
           ),
@@ -75,7 +75,7 @@ class PieceControls extends StatelessWidget {
           _Btn(
             theme: theme,
             icon: Icons.close_rounded,
-            label: 'снять',
+            label: 'Снять',
             onTap: onDeselect,
           ),
         ],
@@ -112,6 +112,7 @@ class _Btn extends StatelessWidget {
         child: Opacity(
           opacity: onTap == null ? 0.5 : 1,
           child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(theme.btnRadius),

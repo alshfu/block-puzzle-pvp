@@ -122,54 +122,70 @@ class _ToastItemState extends State<_ToastItem>
         opacity: _c,
         child: Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: GestureDetector(
-            onTap: _hide,
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 340),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: t.panel,
-                borderRadius: BorderRadius.circular(t.cardRadius),
-                border: Border.all(color: t.p0, width: 1),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(a.icon, style: const TextStyle(fontSize: 28)),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Ачивка: ${a.title}',
-                          style: TextStyle(
-                            color: t.ink,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          a.description,
-                          style: TextStyle(
-                            color: t.muted,
-                            fontSize: 10.5,
-                            fontFamily: t.fontMono,
-                          ),
-                        ),
-                      ],
+          child: Semantics(
+            liveRegion: true,
+            label: 'Достижение: ${a.title}. ${a.description}',
+            child: GestureDetector(
+              onTap: _hide,
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 340),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: t.panel,
+                  borderRadius: BorderRadius.circular(t.cardRadius),
+                  border: Border.all(color: t.p0, width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: t.p0.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(t.btnRadius),
+                      ),
+                      child: Text(a.icon, style: const TextStyle(fontSize: 24)),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            a.title,
+                            style: TextStyle(
+                              color: t.ink,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            a.description,
+                            style: TextStyle(
+                              color: t.muted,
+                              fontSize: 10.5,
+                              fontFamily: t.fontMono,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

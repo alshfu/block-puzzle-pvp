@@ -54,16 +54,23 @@ class ScreenScaffold extends StatelessWidget {
                         children: [
                           IconButton(
                             onPressed: onBack,
+                            tooltip: 'Назад',
                             icon: Icon(Icons.arrow_back, color: theme.ink),
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            title,
-                            style: TextStyle(
-                              color: theme.ink,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              fontFamily: theme.fontDisplay,
+                          Flexible(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: theme.ink,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: theme.fontDisplay,
+                                ),
+                              ),
                             ),
                           ),
                         ],

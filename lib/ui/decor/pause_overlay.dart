@@ -51,10 +51,19 @@ class PauseOverlay extends StatelessWidget {
               color: theme.panel,
               borderRadius: BorderRadius.circular(theme.cardRadius),
               border: Border.all(color: theme.line),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 32,
+                  offset: const Offset(0, 12),
+                ),
+              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Icon(Icons.pause_circle_outline, size: 40, color: theme.p0),
+                const SizedBox(height: 8),
                 Text(
                   'Пауза',
                   style: TextStyle(
@@ -67,21 +76,24 @@ class PauseOverlay extends StatelessWidget {
                 const SizedBox(height: 16),
                 _PauseButton(
                   theme: theme,
-                  label: '▶ Продолжить',
+                  icon: Icons.play_arrow_rounded,
+                  label: 'Продолжить',
                   primary: true,
                   onTap: onResume,
                 ),
                 const SizedBox(height: 10),
                 _PauseButton(
                   theme: theme,
-                  label: '⟳ Новая игра',
+                  icon: Icons.refresh,
+                  label: 'Новая игра',
                   primary: false,
                   onTap: onRestart,
                 ),
                 const SizedBox(height: 10),
                 _PauseButton(
                   theme: theme,
-                  label: '← В меню',
+                  icon: Icons.arrow_back,
+                  label: 'В меню',
                   primary: false,
                   onTap: onExit,
                 ),
@@ -98,12 +110,14 @@ class PauseOverlay extends StatelessWidget {
 class _PauseButton extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
+  final IconData icon;
   final bool primary;
   final VoidCallback onTap;
 
   const _PauseButton({
     required this.theme,
     required this.label,
+    required this.icon,
     required this.primary,
     required this.onTap,
   });
@@ -125,13 +139,24 @@ class _PauseButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(theme.btnRadius),
               border: primary ? null : Border.all(color: theme.line),
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: primary ? theme.bg : theme.ink,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
+                  color: primary ? theme.onAccent : theme.ink,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: primary ? theme.onAccent : theme.ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

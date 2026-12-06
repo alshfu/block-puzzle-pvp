@@ -58,7 +58,12 @@ class PilotHud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!running) {
-      return _PillButton(theme: theme, label: '🛩 Pilot', onTap: onStart);
+      return _PillButton(
+        theme: theme,
+        icon: Icons.flight,
+        label: 'Pilot',
+        onTap: onStart,
+      );
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -70,8 +75,10 @@ class PilotHud extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Icon(Icons.flight, size: 14, color: theme.ink),
+          const SizedBox(width: 4),
           Text(
-            '🛩 $moves',
+            '$moves',
             style: TextStyle(
               color: theme.ink,
               fontSize: 13,
@@ -80,9 +87,19 @@ class PilotHud extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          _MiniIcon(theme: theme, icon: paused ? '▶' : '⏸', onTap: onPause),
+          _MiniIcon(
+            theme: theme,
+            icon: paused ? Icons.play_arrow : Icons.pause,
+            tooltip: paused ? 'Продолжить' : 'Пауза',
+            onTap: onPause,
+          ),
           const SizedBox(width: 4),
-          _MiniIcon(theme: theme, icon: '⏹', onTap: onStop),
+          _MiniIcon(
+            theme: theme,
+            icon: Icons.stop,
+            tooltip: 'Остановить',
+            onTap: onStop,
+          ),
         ],
       ),
     );
@@ -92,22 +109,27 @@ class PilotHud extends StatelessWidget {
 /// Маленькая иконка-кнопка пилот-HUD.
 class _MiniIcon extends StatelessWidget {
   final BlockDuelTheme theme;
-  final String icon;
+  final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
 
   const _MiniIcon({
     required this.theme,
     required this.icon,
+    required this.tooltip,
     required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(6),
-    child: Padding(
-      padding: const EdgeInsets.all(2),
-      child: Text(icon, style: TextStyle(color: theme.ink, fontSize: 14)),
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Icon(icon, size: 18, color: theme.ink),
+      ),
     ),
   );
 }
@@ -116,11 +138,13 @@ class _MiniIcon extends StatelessWidget {
 class _PillButton extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
+  final IconData icon;
   final VoidCallback onTap;
 
   const _PillButton({
     required this.theme,
     required this.label,
+    required this.icon,
     required this.onTap,
   });
 
@@ -137,13 +161,20 @@ class _PillButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(theme.btnRadius),
           border: Border.all(color: theme.line),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: theme.muted,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: theme.muted),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: theme.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
       ),
     ),

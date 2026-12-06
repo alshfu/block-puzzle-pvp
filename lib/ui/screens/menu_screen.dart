@@ -142,7 +142,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(dev ? 'Режим разработчика выключен' : '🛩 Pilot включён'),
+        content: Text(dev ? 'Режим разработчика выключен' : 'Pilot включён'),
         duration: const Duration(seconds: 2),
       ),
     );

@@ -31,56 +31,64 @@ class FloatingTheme extends ConsumerWidget {
     final next = themeOrder[(idx + 1) % themeOrder.length];
     final nextTokens = blockDuelThemes[next]!;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: () {
-          ref.read(audioServiceProvider).play(Sfx.click);
-          ref.read(themeControllerProvider.notifier).select(next);
-        },
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-          decoration: BoxDecoration(
-            color: tokens.panel,
+    return Tooltip(
+      message: 'Сменить тему',
+      child: Semantics(
+        button: true,
+        label: 'Сменить тему, сейчас: ${tokens.label}',
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: tokens.line),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.5),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-                spreadRadius: -10,
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Образец следующей темы: диагональный градиент p0→p1.
-              Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [nextTokens.p0, nextTokens.p1],
-                    stops: const [0.5, 0.5],
+            onTap: () {
+              ref.read(audioServiceProvider).play(Sfx.click);
+              ref.read(themeControllerProvider.notifier).select(next);
+            },
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+              decoration: BoxDecoration(
+                color: tokens.panel,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: tokens.line),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.5),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                    spreadRadius: -10,
                   ),
-                ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Text(
-                tokens.label,
-                style: TextStyle(
-                  color: tokens.muted,
-                  fontSize: 11,
-                  fontFamily: tokens.fontMono,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Образец следующей темы: диагональный градиент p0→p1.
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [nextTokens.p0, nextTokens.p1],
+                        stops: const [0.5, 0.5],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    tokens.label,
+                    style: TextStyle(
+                      color: tokens.muted,
+                      fontSize: 11,
+                      fontFamily: tokens.fontMono,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

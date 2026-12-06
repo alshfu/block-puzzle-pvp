@@ -76,35 +76,45 @@ class _ThemeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: theme.panel,
-          borderRadius: BorderRadius.circular(theme.btnRadius),
-          border: Border.all(
-            color: selected ? theme.p0 : line,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _dot(theme.p0),
-            const SizedBox(width: 3),
-            _dot(theme.p1),
-            const SizedBox(width: 8),
-            Text(
-              theme.label,
-              style: TextStyle(
-                color: theme.ink,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Тема: ${theme.label}',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(theme.btnRadius),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: theme.panel,
+            borderRadius: BorderRadius.circular(theme.btnRadius),
+            border: Border.all(
+              color: selected ? theme.p0 : line,
+              width: selected ? 2 : 1,
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _dot(theme.p0),
+              const SizedBox(width: 3),
+              _dot(theme.p1),
+              const SizedBox(width: 8),
+              Text(
+                theme.label,
+                style: TextStyle(
+                  color: theme.ink,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+              if (selected) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.check_circle, size: 14, color: theme.p0),
+              ],
+            ],
+          ),
         ),
       ),
     );
