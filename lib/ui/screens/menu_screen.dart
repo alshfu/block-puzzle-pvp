@@ -32,6 +32,9 @@ import '../widgets/avatar_view.dart';
 import '../widgets/logo.dart';
 import '../widgets/mini_piece.dart';
 
+/// Ширина окна, с которой главное меню переходит на двухколоночную раскладку.
+const double _wideMenuWidth = 900;
+
 /// Режимы игры (как TS `GameMode`).
 enum GameMode {
   bot,
@@ -181,6 +184,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     final tokens = Theme.of(context).extension<BlockDuelTheme>()!;
     final saved = ref.read(savedGameStoreProvider).load();
     _maybePromptRating();
+    // Широкое окно (десктоп/планшет): две колонки — слева «витрина» с логотипом,
+    // справа сразу список режимов; узкое — прежняя одноколоночная раскладка.
+    if (MediaQuery.sizeOf(context).width >= _wideMenuWidth) {
+      return _buildWide(context, tokens, saved);
+    }
     return Scaffold(
       backgroundColor: tokens.bg,
       body: Stack(
@@ -279,6 +287,119 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                         ),
                       ),
                     ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Двухколоночная раскладка для широких окон.
+  Widget _buildWide(
+    BuildContext context,
+    BlockDuelTheme tokens,
+    SavedGame? saved,
+  ) {
+    return Scaffold(
+      backgroundColor: tokens.bg,
+      body: Stack(
+        children: [
+          const ThemeBackdrop(),
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1080),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 16, 32, 16),
+                  child: Column(
+                    children: [
+                      const _TopBar(),
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            // Левая колонка: бренд, слоган, декор, «продолжить».
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Logo(),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    'дуэль на поле 9×9 · ставь, очищай, побеждай',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: tokens.muted,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  const _MiniDeco(),
+                                  if (saved != null) ...[
+                                    const SizedBox(height: 32),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 380,
+                                      ),
+                                      child: _ResumeCard(
+                                        tokens: tokens,
+                                        saved: saved,
+                                        onResume: () => context.go(
+                                          '/game/${saved.mode.name}'
+                                          '?resume=1&seed=${saved.seed}',
+                                        ),
+                                        onDiscard: () {
+                                          ref
+                                              .read(savedGameStoreProvider)
+                                              .clear();
+                                          setState(() {});
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 40),
+                            // Правая колонка: быстрые переходы + все режимы.
+                            SizedBox(
+                              width: 460,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: Column(
+                                  children: [
+                                    const _QuickLinks(),
+                                    const SizedBox(height: 14),
+                                    _Actions(
+                                      tokens: tokens,
+                                      modeOpen: true,
+                                      showBack: false,
+                                      onOpenModes: () {},
+                                      onBack: () {},
+                                      onStart: _start,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _onVersionTap,
+                        child: Text(
+                          'BlockDuel · v2.0'
+                          '${ref.watch(isDeveloperProvider) ? ' · dev' : ''}',
+                          style: TextStyle(color: tokens.muted, fontSize: 11),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -395,12 +516,17 @@ class _Actions extends StatelessWidget {
   final VoidCallback onBack;
   final void Function(GameMode) onStart;
 
+  /// Показывать ли кнопку «Назад» под списком (на широком экране список
+  /// режимов всегда открыт, возвращаться некуда).
+  final bool showBack;
+
   const _Actions({
     required this.tokens,
     required this.modeOpen,
     required this.onOpenModes,
     required this.onBack,
     required this.onStart,
+    this.showBack = true,
   });
 
   @override
@@ -464,11 +590,12 @@ class _Actions extends StatelessWidget {
               onTap: () => onStart(mode),
             ),
         ],
-        TextButton.icon(
-          onPressed: onBack,
-          icon: Icon(Icons.arrow_back, size: 18, color: tokens.muted),
-          label: Text('Назад', style: TextStyle(color: tokens.muted)),
-        ),
+        if (showBack)
+          TextButton.icon(
+            onPressed: onBack,
+            icon: Icon(Icons.arrow_back, size: 18, color: tokens.muted),
+            label: Text('Назад', style: TextStyle(color: tokens.muted)),
+          ),
       ],
     );
   }
