@@ -139,19 +139,27 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           const SizedBox(height: 18),
         ],
         _Label(t, 'Правила'),
-        _Toggle(
+        _Card(
           tokens: t,
-          label: 'Повороты',
-          value: _rotation,
-          onChanged: (v) => setState(() => _rotation = v),
+          children: [
+            _Toggle(
+              tokens: t,
+              label: 'Повороты',
+              hint: 'фигуру можно вращать перед постановкой',
+              value: _rotation,
+              onChanged: (v) => setState(() => _rotation = v),
+            ),
+            Divider(height: 1, color: t.line),
+            _Toggle(
+              tokens: t,
+              label: 'Отражения',
+              hint: 'зеркальные варианты фигур',
+              value: _flip,
+              onChanged: (v) => setState(() => _flip = v),
+            ),
+          ],
         ),
-        _Toggle(
-          tokens: t,
-          label: 'Отражения',
-          value: _flip,
-          onChanged: (v) => setState(() => _flip = v),
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         _Segment<int>(
           tokens: t,
           value: _handSize,
@@ -160,11 +168,17 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         ),
         const SizedBox(height: 18),
         _Label(t, 'Таймер'),
-        _Toggle(
+        _Card(
           tokens: t,
-          label: _blitz ? 'Блиц включён' : 'Без таймера',
-          value: _blitz,
-          onChanged: (v) => setState(() => _blitz = v),
+          children: [
+            _Toggle(
+              tokens: t,
+              label: _blitz ? 'Блиц включён' : 'Без таймера',
+              hint: 'время на ход сокращается с каждым раундом',
+              value: _blitz,
+              onChanged: (v) => setState(() => _blitz = v),
+            ),
+          ],
         ),
         if (_blitz) ...[
           const SizedBox(height: 10),
@@ -181,6 +195,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         ],
         const SizedBox(height: 28),
         _StartButton(tokens: t, onTap: _start),
+        const SizedBox(height: 8),
       ],
     );
   }
@@ -207,10 +222,29 @@ class _Label extends StatelessWidget {
   );
 }
 
-/// Строка-тумблер.
+/// Карточка-контейнер для группы настроек.
+class _Card extends StatelessWidget {
+  final BlockDuelTheme tokens;
+  final List<Widget> children;
+  const _Card({required this.tokens, required this.children});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+    decoration: BoxDecoration(
+      color: tokens.panel,
+      borderRadius: BorderRadius.circular(tokens.cardRadius),
+      border: Border.all(color: tokens.line),
+    ),
+    child: Column(children: children),
+  );
+}
+
+/// Строка-тумблер с пояснением.
 class _Toggle extends StatelessWidget {
   final BlockDuelTheme tokens;
   final String label;
+  final String? hint;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -219,18 +253,51 @@ class _Toggle extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.hint,
   });
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(label, style: TextStyle(color: tokens.ink, fontSize: 14)),
+  Widget build(BuildContext context) => Semantics(
+    toggled: value,
+    label: label,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(tokens.btnRadius),
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: tokens.ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (hint != null)
+                    Text(
+                      hint!,
+                      style: TextStyle(color: tokens.muted, fontSize: 12),
+                    ),
+                ],
+              ),
+            ),
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              activeTrackColor: tokens.p0,
+              activeThumbColor: tokens.kind == Brightness.dark
+                  ? tokens.bg
+                  : Colors.white,
+            ),
+          ],
         ),
-        Switch(value: value, onChanged: onChanged, activeTrackColor: tokens.p0),
-      ],
+      ),
     ),
   );
 }
@@ -264,23 +331,36 @@ class _Segment<T> extends StatelessWidget {
             Expanded(
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () => onChanged(entry.key),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: entry.key == value
-                          ? tokens.p0
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(tokens.btnRadius - 3),
-                    ),
-                    child: Text(
-                      entry.value,
-                      style: TextStyle(
-                        color: entry.key == value ? tokens.bg : tokens.muted,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                child: Semantics(
+                  button: true,
+                  selected: entry.key == value,
+                  label: entry.value,
+                  child: GestureDetector(
+                    onTap: () => onChanged(entry.key),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOut,
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: entry.key == value
+                            ? tokens.p0
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(
+                          tokens.btnRadius - 3,
+                        ),
+                      ),
+                      child: Text(
+                        entry.value,
+                        style: TextStyle(
+                          color: entry.key == value
+                              ? (tokens.kind == Brightness.dark
+                                    ? tokens.bg
+                                    : Colors.white)
+                              : tokens.muted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -301,27 +381,51 @@ class _StartButton extends StatelessWidget {
   const _StartButton({required this.tokens, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: Material(
-      color: tokens.p0,
-      borderRadius: BorderRadius.circular(tokens.btnRadius),
-      child: InkWell(
+  Widget build(BuildContext context) {
+    final fg = tokens.kind == Brightness.dark
+        ? const Color(0xFF0B0E13)
+        : Colors.white;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(tokens.btnRadius),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          alignment: Alignment.center,
-          child: Text(
-            'Начать →',
-            style: TextStyle(
-              color: tokens.bg,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
+        boxShadow: [
+          BoxShadow(
+            color: tokens.p0.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: tokens.p0,
+        borderRadius: BorderRadius.circular(tokens.btnRadius),
+        child: InkWell(
+          key: const Key('setup-start'),
+          borderRadius: BorderRadius.circular(tokens.btnRadius),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 15),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Начать',
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(Icons.arrow_forward, size: 18, color: fg),
+              ],
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

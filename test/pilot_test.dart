@@ -70,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     // Экран настройки матча → стартуем с дефолтами.
     expect(find.text('Настройка матча'), findsOneWidget);
-    await tester.tap(find.text('Начать →'));
+    await tester.tap(find.byKey(const Key('setup-start')));
     // На игровом экране крутится blitz-таймер → pumpAndSettle зависнет;
     // используем pump с фиксированными интервалами.
     await tester.pump();

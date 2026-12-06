@@ -83,41 +83,82 @@ class _PuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = !enabled;
+    final onAccent = theme.kind == Brightness.dark ? theme.bg : Colors.white;
+    final radius = BorderRadius.circular(theme.btnRadius);
     return Tooltip(
       message: '${def.name} — ${def.hint}',
-      child: Opacity(
-        opacity: dim ? 0.45 : 1,
-        child: Material(
-          color: isActive ? theme.p0 : theme.panel,
-          borderRadius: BorderRadius.circular(theme.btnRadius),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(theme.btnRadius),
-            onTap: enabled ? onTap : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(theme.btnRadius),
-                border: Border.all(color: isActive ? theme.p0 : theme.line),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    powerUpIcon(def.id),
-                    size: 18,
-                    color: isActive ? theme.bg : theme.ink,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        selected: isActive,
+        label: '${def.name}, осталось $count',
+        child: Opacity(
+          opacity: dim ? 0.45 : 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: isActive
+                  ? [
+                      BoxShadow(
+                        color: theme.p0.withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Material(
+              color: isActive ? theme.p0 : theme.panel,
+              borderRadius: radius,
+              child: InkWell(
+                borderRadius: radius,
+                mouseCursor: enabled
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                onTap: enabled ? onTap : null,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(color: isActive ? theme.p0 : theme.line),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '$count',
-                    style: TextStyle(
-                      color: isActive ? theme.bg : theme.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: theme.fontMono,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        powerUpIcon(def.id),
+                        size: 18,
+                        color: isActive ? onAccent : theme.ink,
+                      ),
+                      const SizedBox(width: 6),
+                      // Остаток — «пилюлей»: читается отдельно от иконки.
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (isActive ? onAccent : theme.ink).withValues(
+                            alpha: 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '$count',
+                          style: TextStyle(
+                            color: isActive ? onAccent : theme.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: theme.fontMono,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
