@@ -194,7 +194,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (unlocked) {
       return OutlinedButton.icon(
         onPressed: () => context.go('/theme-builder'),
-        icon: const Text('🎨', style: TextStyle(fontSize: 16)),
+        icon: const Icon(Icons.palette_outlined, size: 20),
         label: const Text('Конструктор тем'),
         style: OutlinedButton.styleFrom(
           foregroundColor: theme.ink,
@@ -213,7 +213,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Нужно $themeBuilderUnlockPrice 💎 (у тебя $crystals)',
+                'Нужно $themeBuilderUnlockPrice кристаллов (у тебя $crystals)',
               ),
             ),
           );
@@ -226,7 +226,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         context.go('/theme-builder');
       },
       icon: const Icon(Icons.lock_open),
-      label: Text('Конструктор тем — $themeBuilderUnlockPrice 💎'),
+      label: Text('Конструктор тем — $themeBuilderUnlockPrice кристаллов'),
       style: OutlinedButton.styleFrom(
         foregroundColor: theme.ink,
         side: BorderSide(color: theme.line),
@@ -313,9 +313,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     else
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(
-          '🔒 Зеркальный набор фигур — откроется на 100-м уровне',
-          style: TextStyle(color: theme.muted, fontSize: 13),
+        child: Row(
+          children: [
+            Icon(Icons.lock_outline, size: 16, color: theme.muted),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Зеркальный набор фигур — откроется на 100-м уровне',
+                style: TextStyle(color: theme.muted, fontSize: 13),
+              ),
+            ),
+          ],
         ),
       ),
   ];
@@ -362,10 +370,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _SectionLabel(text: 'Данные', theme: theme),
     const SizedBox(height: 8),
     if (!_confirmReset)
-      TextButton(
+      TextButton.icon(
         onPressed: () => setState(() => _confirmReset = true),
-        child: Text(
-          '⚠ Сбросить весь прогресс',
+        icon: Icon(Icons.warning_amber_rounded, size: 18, color: theme.bad),
+        label: Text(
+          'Сбросить весь прогресс',
           style: TextStyle(color: theme.bad, fontSize: 14),
         ),
       )
@@ -395,7 +404,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _SectionLabel(text: 'О приложении', theme: theme),
     const SizedBox(height: 8),
     Text(
-      'BlockDuel 9×9 · v2.0.0 (flutter)\n'
+      'BlockDuel 9×9 · v2.0.0\n'
       'Соревновательный блок-пазл на поле 9×9.',
       style: TextStyle(color: theme.muted, fontSize: 13, height: 1.4),
     ),
@@ -414,15 +423,16 @@ class _CategoryBar extends StatelessWidget {
     required this.onSelect,
   });
 
-  static const List<(String, String)> _cats = [
-    ('🔊', 'Звук'),
-    ('🎨', 'Вид'),
-    ('🎮', 'Игра'),
-    ('👤', 'Аккаунт'),
+  static const List<(IconData, String)> _cats = [
+    (Icons.volume_up_outlined, 'Звук'),
+    (Icons.palette_outlined, 'Вид'),
+    (Icons.sports_esports_outlined, 'Игра'),
+    (Icons.person_outline, 'Аккаунт'),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final onAccent = theme.kind == Brightness.dark ? theme.bg : Colors.white;
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -436,29 +446,43 @@ class _CategoryBar extends StatelessWidget {
             Expanded(
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () => onSelect(i),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i == active ? theme.p0 : Colors.transparent,
-                      borderRadius: BorderRadius.circular(theme.btnRadius - 3),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_cats[i].$1, style: const TextStyle(fontSize: 18)),
-                        const SizedBox(height: 2),
-                        Text(
-                          _cats[i].$2,
-                          style: TextStyle(
-                            color: i == active ? theme.bg : theme.muted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
+                child: Semantics(
+                  button: true,
+                  selected: i == active,
+                  label: _cats[i].$2,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelect(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOut,
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: i == active ? theme.p0 : Colors.transparent,
+                        borderRadius: BorderRadius.circular(
+                          theme.btnRadius - 3,
                         ),
-                      ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _cats[i].$1,
+                            size: 20,
+                            color: i == active ? onAccent : theme.muted,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _cats[i].$2,
+                            style: TextStyle(
+                              color: i == active ? onAccent : theme.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -501,14 +525,15 @@ class _AccountSection extends ConsumerWidget {
                     u.photoUrl!,
                     width: 36,
                     height: 36,
-                    errorBuilder: (_, _, _) => Text(
-                      '👤',
-                      style: TextStyle(color: theme.ink, fontSize: 24),
+                    errorBuilder: (_, _, _) => Icon(
+                      Icons.account_circle_outlined,
+                      color: theme.ink,
+                      size: 32,
                     ),
                   ),
                 )
               else
-                Text('👤', style: TextStyle(color: theme.ink, fontSize: 24)),
+                Icon(Icons.account_circle_outlined, color: theme.ink, size: 36),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -559,7 +584,8 @@ class _AccountSection extends ConsumerWidget {
         const SizedBox(height: 10),
         _AuthButton(
           theme: theme,
-          label: auth.busy ? 'Вход…' : '🔑 Войти через Google',
+          label: auth.busy ? 'Вход…' : 'Войти через Google',
+          icon: Icons.login,
           onTap: auth.busy ? null : ctrl.signInWithGoogle,
         ),
         if (auth.error != null) ...[
@@ -571,10 +597,11 @@ class _AccountSection extends ConsumerWidget {
   }
 }
 
-/// Кнопка авторизации (основная/призрак).
+/// Кнопка авторизации (основная/призрак) с необязательной иконкой.
 class _AuthButton extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
+  final IconData? icon;
   final bool ghost;
   final VoidCallback? onTap;
 
@@ -582,29 +609,46 @@ class _AuthButton extends StatelessWidget {
     required this.theme,
     required this.label,
     required this.onTap,
+    this.icon,
     this.ghost = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: ghost ? Colors.transparent : theme.p0,
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      child: InkWell(
+    final onAccent = theme.kind == Brightness.dark ? theme.bg : Colors.white;
+    final fg = ghost ? theme.ink : onAccent;
+    return Opacity(
+      opacity: onTap == null ? 0.6 : 1,
+      child: Material(
+        color: ghost ? Colors.transparent : theme.p0,
         borderRadius: BorderRadius.circular(theme.btnRadius),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(theme.btnRadius),
-            border: ghost ? Border.all(color: theme.line) : null,
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: ghost ? theme.ink : theme.bg,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(theme.btnRadius),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(theme.btnRadius),
+              border: ghost ? Border.all(color: theme.line) : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 18, color: fg),
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -634,7 +678,7 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// Строка-переключатель настройки.
+/// Строка-переключатель настройки (кликабельна целиком).
 class _ToggleRow extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
@@ -650,18 +694,34 @@ class _ToggleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: TextStyle(color: theme.ink, fontSize: 15)),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: theme.p0,
+    return Semantics(
+      toggled: value,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(theme.btnRadius),
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(color: theme.ink, fontSize: 15),
+                ),
+              ),
+              Switch(
+                value: value,
+                onChanged: onChanged,
+                activeTrackColor: theme.p0,
+                activeThumbColor: theme.kind == Brightness.dark
+                    ? theme.bg
+                    : Colors.white,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -747,21 +807,37 @@ class _SegmentRow<T> extends StatelessWidget {
             Expanded(
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () => onChanged(entry.key),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: entry.key == value ? theme.p0 : Colors.transparent,
-                      borderRadius: BorderRadius.circular(theme.btnRadius - 3),
-                    ),
-                    child: Text(
-                      entry.value,
-                      style: TextStyle(
-                        color: entry.key == value ? theme.bg : theme.muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                child: Semantics(
+                  button: true,
+                  selected: entry.key == value,
+                  label: entry.value,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(entry.key),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOut,
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: entry.key == value
+                            ? theme.p0
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(
+                          theme.btnRadius - 3,
+                        ),
+                      ),
+                      child: Text(
+                        entry.value,
+                        style: TextStyle(
+                          color: entry.key == value
+                              ? (theme.kind == Brightness.dark
+                                    ? theme.bg
+                                    : Colors.white)
+                              : theme.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),

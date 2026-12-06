@@ -57,7 +57,12 @@ class OnlineMenuScreen extends ConsumerWidget {
         context.go('/');
       },
       children: [
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
+        Text(
+          'Рейтинговая дуэль 1 на 1 — соперник подбирается по рейтингу ELO.',
+          style: TextStyle(color: tokens.muted, fontSize: 13, height: 1.4),
+        ),
+        const SizedBox(height: 16),
         _LobbyBody(tokens: tokens, lobby: lobby),
         const SizedBox(height: 24),
         _LeaderboardLink(tokens: tokens),
@@ -85,38 +90,48 @@ class _LobbyBody extends ConsumerWidget {
     return switch (lobby) {
       LobbyIdle() || LobbyMatched() => _BigButton(
         tokens: tokens,
-        label: '🎮 Найти соперника',
+        label: 'Найти соперника',
+        icon: Icons.sports_esports_outlined,
+        buttonKey: const Key('online-find'),
         onTap: startQueue,
       ),
-      LobbyQueued(:final position, :final waitedSec) => Column(
-        children: [
-          CircularProgressIndicator(color: tokens.p0),
-          const SizedBox(height: 16),
-          Text(
-            'Поиск соперника…',
-            style: TextStyle(
-              color: tokens.ink,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
+      LobbyQueued(:final position, :final waitedSec) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: tokens.panel,
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          border: Border.all(color: tokens.line),
+        ),
+        child: Column(
+          children: [
+            CircularProgressIndicator(color: tokens.p0),
+            const SizedBox(height: 16),
+            Text(
+              'Поиск соперника…',
+              style: TextStyle(
+                color: tokens.ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'позиция $position · ждём $waitedSec с',
-            style: TextStyle(
-              color: tokens.muted,
-              fontSize: 13,
-              fontFamily: tokens.fontMono,
+            const SizedBox(height: 6),
+            Text(
+              'позиция $position · ждём $waitedSec с',
+              style: TextStyle(
+                color: tokens.muted,
+                fontSize: 13,
+                fontFamily: tokens.fontMono,
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          _BigButton(
-            tokens: tokens,
-            label: 'Отмена',
-            ghost: true,
-            onTap: notifier.cancel,
-          ),
-        ],
+            const SizedBox(height: 16),
+            _BigButton(
+              tokens: tokens,
+              label: 'Отмена',
+              ghost: true,
+              onTap: notifier.cancel,
+            ),
+          ],
+        ),
       ),
       LobbyBotFallback() => Column(
         children: [
@@ -127,7 +142,8 @@ class _LobbyBody extends ConsumerWidget {
           const SizedBox(height: 12),
           _BigButton(
             tokens: tokens,
-            label: '🤖 Играть с ботом',
+            label: 'Играть с ботом',
+            icon: Icons.smart_toy_outlined,
             onTap: () => context.go('/game/bot'),
           ),
         ],
@@ -154,16 +170,19 @@ class _LeaderboardLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _BigButton(
     tokens: tokens,
-    label: '🏆 Таблица лидеров',
+    label: 'Таблица лидеров',
+    icon: Icons.emoji_events_outlined,
     ghost: true,
     onTap: () => context.go('/leaderboard'),
   );
 }
 
-/// Крупная кнопка (основная или «призрак»).
+/// Крупная кнопка (основная или «призрак») с необязательной иконкой.
 class _BigButton extends StatelessWidget {
   final BlockDuelTheme tokens;
   final String label;
+  final IconData? icon;
+  final Key? buttonKey;
   final bool ghost;
   final VoidCallback onTap;
 
@@ -171,33 +190,49 @@ class _BigButton extends StatelessWidget {
     required this.tokens,
     required this.label,
     required this.onTap,
+    this.icon,
+    this.buttonKey,
     this.ghost = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final fg = ghost
+        ? tokens.ink
+        : (tokens.kind == Brightness.dark ? tokens.bg : Colors.white);
+    final radius = BorderRadius.circular(tokens.btnRadius);
     return SizedBox(
       width: double.infinity,
       child: Material(
         color: ghost ? Colors.transparent : tokens.p0,
-        borderRadius: BorderRadius.circular(tokens.btnRadius),
+        borderRadius: radius,
         child: InkWell(
-          borderRadius: BorderRadius.circular(tokens.btnRadius),
+          key: buttonKey,
+          borderRadius: radius,
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 14),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(tokens.btnRadius),
+              borderRadius: radius,
               border: ghost ? Border.all(color: tokens.line) : null,
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: ghost ? tokens.ink : tokens.bg,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 20, color: fg),
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
