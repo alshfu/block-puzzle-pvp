@@ -79,4 +79,53 @@ void main() {
     expect(s.yourRank, 2);
     expect(s.total, 42);
   });
+
+  test('closed до open → offline, данные не затираются', () async {
+    final (c, fake) = _setup();
+    expect(c.read(leaderboardProvider('u-me')).offline, isFalse);
+    fake.emitStatus(TransportStatus.closed);
+    await _tick();
+    final s = c.read(leaderboardProvider('u-me'));
+    expect(s.offline, isTrue);
+    expect(s.connected, isFalse);
+  });
+
+  test('open после offline снимает флаг', () async {
+    final (c, fake) = _setup();
+    fake.emitStatus(TransportStatus.closed);
+    await _tick();
+    fake.emitStatus(TransportStatus.open);
+    await _tick();
+    final s = c.read(leaderboardProvider('u-me'));
+    expect(s.offline, isFalse);
+    expect(s.connected, isTrue);
+  });
+
+  test('retry() закрывает старый транспорт и подключается заново', () async {
+    final fakes = <FakeTransport>[];
+    final c = ProviderContainer(
+      overrides: [
+        transportFactoryProvider.overrideWithValue((uri) {
+          final f = FakeTransport();
+          fakes.add(f);
+          return f;
+        }),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.read(leaderboardProvider('u-me'));
+    fakes.first.emitStatus(TransportStatus.closed);
+    await _tick();
+    expect(c.read(leaderboardProvider('u-me')).offline, isTrue);
+
+    c.read(leaderboardProvider('u-me').notifier).retry();
+    expect(fakes.length, 2);
+    expect(fakes.first.closed, isTrue);
+    expect(c.read(leaderboardProvider('u-me')).offline, isFalse);
+
+    fakes.last.emitStatus(TransportStatus.open);
+    await _tick();
+    expect(c.read(leaderboardProvider('u-me')).connected, isTrue);
+    expect(fakes.last.sent.single['type'], 'subscribe');
+  });
 }

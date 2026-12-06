@@ -29,6 +29,7 @@ class LeaderboardScreen extends ConsumerWidget {
     final tokens = Theme.of(context).extension<BlockDuelTheme>()!;
     final myId = ref.watch(profileControllerProvider.select((p) => p.id));
     final board = ref.watch(leaderboardProvider(myId));
+    final notifier = ref.read(leaderboardProvider(myId).notifier);
 
     final inTop = board.entries.any((e) => e.id == myId);
 
@@ -37,9 +38,18 @@ class LeaderboardScreen extends ConsumerWidget {
       theme: tokens,
       onBack: () => context.go('/online'),
       children: [
-        if (!board.connected && board.entries.isEmpty) ...[
+        if (board.offline && board.entries.isEmpty) ...[
+          _OfflineState(tokens: tokens, onRetry: notifier.retry),
+        ] else if (!board.connected && board.entries.isEmpty) ...[
           const SizedBox(height: 40),
           Center(child: CircularProgressIndicator(color: tokens.p0)),
+          const SizedBox(height: 14),
+          Center(
+            child: Text(
+              'Загрузка таблицы…',
+              style: TextStyle(color: tokens.muted, fontSize: 13),
+            ),
+          ),
         ] else if (board.entries.isEmpty) ...[
           const SizedBox(height: 40),
           Icon(Icons.emoji_events_outlined, size: 48, color: tokens.muted),
@@ -52,6 +62,11 @@ class LeaderboardScreen extends ConsumerWidget {
             ),
           ),
         ] else ...[
+          // Связь пропала, но данные уже были — показываем их с пометкой.
+          if (board.offline) ...[
+            _OfflineBanner(tokens: tokens, onRetry: notifier.retry),
+            const SizedBox(height: 10),
+          ],
           const SizedBox(height: 4),
           // Шапка колонок: расшифровка правой части строки.
           Padding(
@@ -243,6 +258,83 @@ class _Row extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Полноэкранное состояние «нет соединения» (данных ещё не было).
+class _OfflineState extends StatelessWidget {
+  final BlockDuelTheme tokens;
+  final VoidCallback onRetry;
+
+  const _OfflineState({required this.tokens, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 48),
+      child: Column(
+        children: [
+          Icon(Icons.wifi_off_rounded, size: 52, color: tokens.muted),
+          const SizedBox(height: 14),
+          Text(
+            'Нет соединения с сервером',
+            style: TextStyle(
+              color: tokens.ink,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              fontFamily: tokens.fontDisplay,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Проверьте интернет и попробуйте снова.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: tokens.muted, fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            key: const Key('leaderboard-retry'),
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Повторить'),
+            style: FilledButton.styleFrom(backgroundColor: tokens.p0),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Узкий баннер «связь потеряна» над уже загруженной таблицей.
+class _OfflineBanner extends StatelessWidget {
+  final BlockDuelTheme tokens;
+  final VoidCallback onRetry;
+
+  const _OfflineBanner({required this.tokens, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: tokens.panel2,
+        borderRadius: BorderRadius.circular(tokens.btnRadius),
+        border: Border.all(color: tokens.bad),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.wifi_off_rounded, size: 16, color: tokens.bad),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Нет соединения — показаны последние данные',
+              style: TextStyle(color: tokens.ink, fontSize: 12),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Повторить')),
+        ],
       ),
     );
   }
