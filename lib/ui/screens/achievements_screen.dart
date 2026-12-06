@@ -2,7 +2,7 @@
 ///
 /// За что отвечает файл:
 ///   Все достижения, сгруппированные по категориям, с прогресс-барами, скрытыми
-///   (❓ до разблокировки) и наградой XP. Чистый View: каталог из
+///   (иконка «?» до разблокировки) и наградой XP. Чистый View: каталог из
 ///   [achievementDefinitions], прогресс — из [AchievementsController].
 ///
 /// Соответствие TS: `screens/AchievementsScreen.tsx`.
@@ -43,6 +43,12 @@ class AchievementsScreen extends ConsumerWidget {
       theme: theme,
       onBack: () => context.go('/'),
       children: [
+        _OverallCard(
+          theme: theme,
+          unlocked: unlockedCount,
+          total: achievementDefinitions.length,
+        ),
+        const SizedBox(height: 8),
         for (final category in AchievementCategory.values)
           ..._categorySection(theme, category, progress),
       ],
@@ -58,17 +64,31 @@ class AchievementsScreen extends ConsumerWidget {
         .where((a) => a.category == category)
         .toList();
     if (defs.isEmpty) return const [];
+    final done = defs.where((a) => progress[a.id]?.unlocked ?? false).length;
     return [
       Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 8),
-        child: Text(
-          _categoryTitles[category]!.toUpperCase(),
-          style: TextStyle(
-            color: theme.muted,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-          ),
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: Row(
+          children: [
+            Text(
+              _categoryTitles[category]!.toUpperCase(),
+              style: TextStyle(
+                color: theme.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '$done/${defs.length}',
+              style: TextStyle(
+                color: theme.muted,
+                fontSize: 11,
+                fontFamily: theme.fontMono,
+              ),
+            ),
+          ],
         ),
       ),
       for (final a in defs)
@@ -97,14 +117,17 @@ class _AchievementTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final unlocked = progress.unlocked;
     final secret = def.hidden && !unlocked;
-    final icon = unlocked ? def.icon : (secret ? '❓' : def.icon);
+    final icon = def.icon;
     final title = secret ? '???' : def.title;
     final description = secret ? 'разблокируй, чтобы узнать' : def.description;
     final showBar = !secret && def.total > 1 && !unlocked;
     final current = progress.current.clamp(0, def.total);
 
-    return Opacity(
-      opacity: unlocked ? 1 : 0.55,
+    // Заблокированные не гасим через Opacity (падает контраст текста) —
+    // приглушается только иконка; заголовок остаётся читаемым.
+    return Semantics(
+      label: '$title. $description. ${unlocked ? 'получено' : 'не получено'}',
+      excludeSemantics: true,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -119,7 +142,23 @@ class _AchievementTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(icon, style: const TextStyle(fontSize: 24)),
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: (unlocked ? theme.p0 : theme.ink).withValues(
+                  alpha: unlocked ? 0.14 : 0.06,
+                ),
+                borderRadius: BorderRadius.circular(theme.btnRadius),
+              ),
+              child: secret
+                  ? Icon(Icons.help_outline, size: 24, color: theme.muted)
+                  : Opacity(
+                      opacity: unlocked ? 1 : 0.45,
+                      child: Text(icon, style: const TextStyle(fontSize: 24)),
+                    ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -141,11 +180,16 @@ class _AchievementTile extends StatelessWidget {
                     const SizedBox(height: 6),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: current / def.total,
-                        minHeight: 5,
-                        backgroundColor: theme.line,
-                        valueColor: AlwaysStoppedAnimation(theme.p0),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: current / def.total),
+                        duration: const Duration(milliseconds: 400),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, v, _) => LinearProgressIndicator(
+                          value: v,
+                          minHeight: 5,
+                          backgroundColor: theme.line,
+                          valueColor: AlwaysStoppedAnimation(theme.p0),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -166,7 +210,7 @@ class _AchievementTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '+${def.rewardXp}',
+                  '+${def.rewardXp} XP',
                   style: TextStyle(
                     color: theme.p0,
                     fontSize: 12,
@@ -180,6 +224,68 @@ class _AchievementTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Сводная карточка: сколько достижений получено всего.
+class _OverallCard extends StatelessWidget {
+  final BlockDuelTheme theme;
+  final int unlocked;
+  final int total;
+
+  const _OverallCard({
+    required this.theme,
+    required this.unlocked,
+    required this.total,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = total == 0 ? 0.0 : unlocked / total;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.panel,
+        borderRadius: BorderRadius.circular(theme.cardRadius),
+        border: Border.all(color: theme.line),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.emoji_events_outlined, size: 32, color: theme.p0),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Получено $unlocked из $total',
+                  style: TextStyle(
+                    color: theme.ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(theme.btnRadius),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: ratio),
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 8,
+                      backgroundColor: theme.panel2,
+                      valueColor: AlwaysStoppedAnimation(theme.p0),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -42,14 +42,44 @@ class LeaderboardScreen extends ConsumerWidget {
           Center(child: CircularProgressIndicator(color: tokens.p0)),
         ] else if (board.entries.isEmpty) ...[
           const SizedBox(height: 40),
+          Icon(Icons.emoji_events_outlined, size: 48, color: tokens.muted),
+          const SizedBox(height: 12),
           Center(
             child: Text(
-              'Пока никто не сыграл онлайн.',
-              style: TextStyle(color: tokens.muted, fontSize: 14),
+              'Пока никто не сыграл онлайн.\nСтань первым в рейтинге!',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: tokens.muted, fontSize: 14, height: 1.4),
             ),
           ),
         ] else ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
+          // Шапка колонок: расшифровка правой части строки.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                Text(
+                  'ИГРОК',
+                  style: TextStyle(
+                    color: tokens.muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  'ELO · В/П/Н',
+                  style: TextStyle(
+                    color: tokens.muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
           for (var i = 0; i < board.entries.length; i++)
             _Row(
               tokens: tokens,
@@ -100,70 +130,119 @@ class _Row extends StatelessWidget {
     required this.me,
   });
 
+  /// Цвет медали для топ-3 (золото/серебро/бронза), иначе `null`.
+  static Color? _medal(int rank) => switch (rank) {
+    1 => const Color(0xFFE5B73B),
+    2 => const Color(0xFFA9B4C2),
+    3 => const Color(0xFFC77D4A),
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: tokens.panel,
-        borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(
-          color: me ? tokens.p0 : tokens.line,
-          width: me ? 2 : 1,
+    final medal = _medal(rank);
+    return Semantics(
+      label:
+          'Место $rank, ${entry.nick}, ELO ${entry.elo}'
+          '${me ? ', это вы' : ''}',
+      excludeSemantics: true,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: me
+              ? Color.alphaBlend(
+                  tokens.p0.withValues(alpha: 0.10),
+                  tokens.panel,
+                )
+              : tokens.panel,
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          border: Border.all(
+            color: me ? tokens.p0 : tokens.line,
+            width: me ? 2 : 1,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 28,
-            child: Text(
-              '$rank',
-              style: TextStyle(
-                color: tokens.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                fontFamily: tokens.fontMono,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 32,
+              child: medal != null
+                  ? Icon(Icons.workspace_premium, size: 22, color: medal)
+                  : Text(
+                      '$rank',
+                      style: TextStyle(
+                        color: tokens.muted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: tokens.fontMono,
+                      ),
+                    ),
+            ),
+            AvatarView(value: entry.avatar, size: 22, color: tokens.ink),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      entry.nick,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tokens.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (me) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.p0.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'вы',
+                        style: TextStyle(
+                          color: tokens.p0,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-          ),
-          AvatarView(value: entry.avatar, size: 22, color: tokens.ink),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              entry.nick,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: tokens.ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${entry.elo}',
+                  style: TextStyle(
+                    color: tokens.p0,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: tokens.fontMono,
+                  ),
+                ),
+                Text(
+                  '${entry.wins}/${entry.losses}/${entry.draws}',
+                  style: TextStyle(
+                    color: tokens.muted,
+                    fontSize: 10.5,
+                    fontFamily: tokens.fontMono,
+                  ),
+                ),
+              ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${entry.elo}',
-                style: TextStyle(
-                  color: tokens.p0,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: tokens.fontMono,
-                ),
-              ),
-              Text(
-                '${entry.wins}/${entry.losses}/${entry.draws}',
-                style: TextStyle(
-                  color: tokens.muted,
-                  fontSize: 10.5,
-                  fontFamily: tokens.fontMono,
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
