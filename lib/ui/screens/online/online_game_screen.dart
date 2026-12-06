@@ -211,7 +211,9 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
         .recordOnlineResult(outcome: drew ? 0 : (won ? 1 : -1));
 
     // Недельные/сезонные квесты: онлайн-победы и общий зачёт (ROADMAP § 8.4).
-    ref.read(questsControllerProvider.notifier).recordEvent(
+    ref
+        .read(questsControllerProvider.notifier)
+        .recordEvent(
           QuestEvent(
             won: won,
             online: true,
@@ -493,16 +495,35 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _Chip(theme: theme, label: '← меню', onTap: onMenu),
+        _Chip(
+          theme: theme,
+          icon: Icons.arrow_back,
+          label: 'Меню',
+          onTap: onMenu,
+        ),
         const Spacer(),
         if (reconnecting)
-          Text(
-            'переподключение…',
-            style: TextStyle(color: theme.muted, fontSize: 12),
+          SizedBox(
+            width: 12,
+            height: 12,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: theme.muted,
+            ),
           ),
+        const SizedBox(width: 8),
+        Text(
+          'Переподключение…',
+          style: TextStyle(color: theme.muted, fontSize: 12),
+        ),
         if (onResign != null) ...[
           const SizedBox(width: 8),
-          _Chip(theme: theme, label: '🏳 сдаться', onTap: onResign!),
+          _Chip(
+            theme: theme,
+            icon: Icons.flag_outlined,
+            label: 'Сдаться',
+            onTap: onResign!,
+          ),
         ],
       ],
     );
@@ -556,27 +577,40 @@ class _Controls extends StatelessWidget {
       children: [
         _Chip(
           theme: theme,
-          label: '↻ повернуть',
+          icon: Icons.rotate_right,
+          label: 'Повернуть',
           onTap: canRotate ? onRotate : null,
         ),
         const SizedBox(width: 10),
-        _Chip(theme: theme, label: '✕ снять', onTap: onDeselect),
+        _Chip(
+          theme: theme,
+          icon: Icons.close,
+          label: 'Снять',
+          onTap: onDeselect,
+        ),
       ],
     );
   }
 }
 
-/// Маленькая кнопка-чип.
+/// Маленькая кнопка-чип с необязательной иконкой.
 class _Chip extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
+  final IconData? icon;
   final VoidCallback? onTap;
 
-  const _Chip({required this.theme, required this.label, required this.onTap});
+  const _Chip({
+    required this.theme,
+    required this.label,
+    required this.onTap,
+    this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
+    final fg = enabled ? theme.ink : theme.muted;
     return Material(
       color: theme.panel,
       borderRadius: BorderRadius.circular(theme.btnRadius),
@@ -584,18 +618,28 @@ class _Chip extends StatelessWidget {
         borderRadius: BorderRadius.circular(theme.btnRadius),
         onTap: onTap,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(theme.btnRadius),
             border: Border.all(color: theme.line),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: enabled ? theme.ink : theme.muted,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: fg),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -40,9 +40,7 @@ class StatsScreen extends ConsumerWidget {
     final onlineWinrate = s.onlineGames == 0
         ? 0
         : (s.onlineWins * 100 / s.onlineGames).round();
-    final offlineWinrate = s.games == 0
-        ? 0
-        : (s.wins * 100 / s.games).round();
+    final offlineWinrate = s.games == 0 ? 0 : (s.wins * 100 / s.games).round();
 
     final themes = s.onlineThemesPlayed
         .map((t) => _themeTitles[t] ?? t)
@@ -62,7 +60,7 @@ class StatsScreen extends ConsumerWidget {
           ),
         _Section(
           theme: theme,
-          icon: '🌐',
+          icon: Icons.public,
           title: 'Онлайн — сводка',
           rows: [
             ('Матчей сыграно', '${s.onlineGames}'),
@@ -74,7 +72,7 @@ class StatsScreen extends ConsumerWidget {
         ),
         _Section(
           theme: theme,
-          icon: '🔥',
+          icon: Icons.local_fire_department,
           title: 'Онлайн — серии',
           rows: [
             ('Текущая серия побед', '${s.onlineCurrentWinStreak}'),
@@ -88,7 +86,7 @@ class StatsScreen extends ConsumerWidget {
         ),
         _Section(
           theme: theme,
-          icon: '🏆',
+          icon: Icons.emoji_events_outlined,
           title: 'Онлайн — достижения в матчах',
           rows: [
             ('Очищено линий/боксов', '${s.onlineTotalClears}'),
@@ -100,7 +98,7 @@ class StatsScreen extends ConsumerWidget {
         ),
         _Section(
           theme: theme,
-          icon: '🤝',
+          icon: Icons.handshake_outlined,
           title: 'Онлайн — соперники',
           rows: [
             ('Уникальных соперников', '${s.onlineUniqueOpponents}'),
@@ -111,7 +109,7 @@ class StatsScreen extends ConsumerWidget {
         ),
         _Section(
           theme: theme,
-          icon: '🎮',
+          icon: Icons.sports_esports_outlined,
           title: 'Офлайн — сводка',
           rows: [
             ('Партий', '${s.games}'),
@@ -147,9 +145,18 @@ class _Hint extends StatelessWidget {
         borderRadius: BorderRadius.circular(theme.cardRadius),
         border: Border.all(color: theme.line),
       ),
-      child: Text(
-        text,
-        style: TextStyle(color: theme.muted, fontSize: 13, height: 1.35),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 18, color: theme.muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: theme.muted, fontSize: 13, height: 1.35),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -158,7 +165,7 @@ class _Hint extends StatelessWidget {
 /// Секция статистики: заголовок + панель строк «метка → значение».
 class _Section extends StatelessWidget {
   final BlockDuelTheme theme;
-  final String icon;
+  final IconData icon;
   final String title;
   final List<(String, String)> rows;
 
@@ -178,13 +185,21 @@ class _Section extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              '$icon  $title',
-              style: TextStyle(
-                color: theme.ink,
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-              ),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: theme.p0),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: theme.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Container(
@@ -196,33 +211,36 @@ class _Section extends StatelessWidget {
             ),
             child: Column(
               children: [
-                for (final r in rows)
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: theme.line),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(vertical: 9),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Flexible(
                           child: Text(
-                            r.$1,
+                            rows[i].$1,
                             style: TextStyle(color: theme.muted),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Flexible(
                           child: Text(
-                            r.$2,
+                            rows[i].$2,
                             textAlign: TextAlign.right,
                             style: TextStyle(
                               color: theme.ink,
                               fontWeight: FontWeight.w700,
+                              fontFamily: theme.fontMono,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -255,7 +273,7 @@ class _TopOpponents extends StatelessWidget {
     ];
     return _Section(
       theme: theme,
-      icon: '⚔️',
+      icon: Icons.people_outline,
       title: 'Частые соперники',
       rows: rows,
     );

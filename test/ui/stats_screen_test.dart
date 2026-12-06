@@ -45,8 +45,7 @@ void main() {
   testWidgets('пустая статистика → подсказка и нули', (tester) async {
     await _pump(tester, const Stats());
     expect(find.textContaining('Сыграй онлайн-матч'), findsOneWidget);
-    expect(find.text('Онлайн — сводка'), findsNothing); // секции без иконки нет
-    expect(find.textContaining('Онлайн — сводка'), findsOneWidget);
+    expect(find.text('Онлайн — сводка'), findsOneWidget);
   });
 
   testWidgets('секции и значения отрисованы', (tester) async {

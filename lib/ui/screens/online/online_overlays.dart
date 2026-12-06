@@ -40,15 +40,22 @@ class OpponentLeftBanner extends StatelessWidget {
             borderRadius: BorderRadius.circular(theme.cardRadius),
             border: Border.all(color: theme.bad),
           ),
-          child: Text(
-            secs == null
-                ? 'Соперник отключился, ждём…'
-                : 'Соперник отключился, ждём $secs с…',
-            style: TextStyle(
-              color: theme.ink,
-              fontSize: 13,
-              fontFamily: theme.fontMono,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.wifi_off, size: 16, color: theme.bad),
+              const SizedBox(width: 8),
+              Text(
+                secs == null
+                    ? 'Соперник отключился, ждём…'
+                    : 'Соперник отключился, ждём $secs с…',
+                style: TextStyle(
+                  color: theme.ink,
+                  fontSize: 13,
+                  fontFamily: theme.fontMono,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -94,6 +101,13 @@ class OnlineGameOverOverlay extends StatelessWidget {
             color: theme.panel,
             borderRadius: BorderRadius.circular(theme.cardRadius),
             border: Border.all(color: theme.line),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
+              ),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -103,7 +117,8 @@ class OnlineGameOverOverlay extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  color: theme.ink,
+                  // Исход виден и по цвету: победа/поражение/ничья.
+                  color: draw ? theme.ink : (won ? theme.good : theme.bad),
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   fontFamily: theme.fontDisplay,
@@ -137,12 +152,18 @@ class OnlineGameOverOverlay extends StatelessWidget {
                 children: [
                   _Btn(
                     theme: theme,
-                    label: rematchYours ? '⏳ ждём…' : '↺ реванш',
+                    icon: rematchYours ? Icons.hourglass_empty : Icons.refresh,
+                    label: rematchYours ? 'Ждём…' : 'Реванш',
                     primary: !rematchYours,
                     onTap: onToggleRematch,
                   ),
                   const SizedBox(width: 12),
-                  _Btn(theme: theme, label: '← меню', onTap: onMenu),
+                  _Btn(
+                    theme: theme,
+                    icon: Icons.arrow_back,
+                    label: 'Меню',
+                    onTap: onMenu,
+                  ),
                 ],
               ),
             ],
@@ -153,10 +174,11 @@ class OnlineGameOverOverlay extends StatelessWidget {
   }
 }
 
-/// Кнопка оверлея (основная/призрак).
+/// Кнопка оверлея (основная/призрак) с необязательной иконкой.
 class _Btn extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
+  final IconData? icon;
   final bool primary;
   final VoidCallback onTap;
 
@@ -164,31 +186,48 @@ class _Btn extends StatelessWidget {
     required this.theme,
     required this.label,
     required this.onTap,
+    this.icon,
     this.primary = false,
   });
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: primary ? theme.p0 : Colors.transparent,
-    borderRadius: BorderRadius.circular(theme.btnRadius),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(theme.btnRadius),
-          border: primary ? null : Border.all(color: theme.line),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: primary ? theme.bg : theme.ink,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final fg = primary
+        ? (theme.kind == Brightness.dark ? theme.bg : Colors.white)
+        : theme.ink;
+    final radius = BorderRadius.circular(theme.btnRadius);
+    return Material(
+      color: primary ? theme.p0 : Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: primary ? null : Border.all(color: theme.line),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: fg),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
