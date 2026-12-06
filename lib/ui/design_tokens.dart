@@ -373,6 +373,13 @@ const BlockDuelTheme nightTheme = BlockDuelTheme(
   displaySpacingEm: 0.02,
 );
 
+/// Удобные производные цвета темы.
+extension BlockDuelThemeColors on BlockDuelTheme {
+  /// Цвет текста/иконок НА акцентной заливке ([p0]): тёмный на тёмных темах,
+  /// белый на светлых — гарантирует читаемость кнопок во всех темах.
+  Color get onAccent => kind == Brightness.dark ? bg : Colors.white;
+}
+
 /// Все темы по id (порядок как `THEME_ORDER`: neutral → candy → night).
 const Map<ThemeId, BlockDuelTheme> blockDuelThemes = {
   ThemeId.neutral: neutralTheme,

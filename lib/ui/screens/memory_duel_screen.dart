@@ -21,6 +21,7 @@ import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
 import '../widgets/board_view.dart';
 import '../widgets/hand_view.dart';
+import '../widgets/icon_title.dart';
 import '../widgets/piece_controls.dart';
 
 /// Доступен ли поворот фигуры [p] при правилах [cfg] (> 1 ориентации).
@@ -79,94 +80,106 @@ class _MemoryDuelScreenState extends ConsumerState<MemoryDuelScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= _duelSideBySideWidth;
-                final playing = state.phase == DuelPhase.arrange ||
+                final playing =
+                    state.phase == DuelPhase.arrange ||
                     state.phase == DuelPhase.reproduce ||
                     state.phase == DuelPhase.memorize;
                 return Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: wide && playing ? 920 : 460,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 320),
-                    switchInCurve: Curves.easeOut,
-                    switchOutCurve: Curves.easeIn,
-                    child: KeyedSubtree(
-                      key: ValueKey(state.phase),
-                      child: switch (state.phase) {
-                    DuelPhase.introArrange => _Intro(
-                      tokens: tokens,
-                      emoji: '🤫',
-                      title: '${_playerName(state.arranger)} расставляет',
-                      body:
-                          'Раунд ${state.round + 1}. ${_playerName(state.reproducer)} '
-                          'не подсматривает! Расставь $memoryDuelPieces фигур — '
-                          'соперник будет их запоминать.',
-                      button: 'Я готов расставлять',
-                      onTap: notifier.proceed,
-                      onBack: () => context.go('/'),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: wide && playing ? 920 : 460,
                     ),
-                    DuelPhase.arrange => _PlacePhase(
-                      tokens: tokens,
-                      state: state,
-                      title: '🧩 ${_playerName(state.arranger)}: расставь узор',
-                      hint: 'Поставь фигуры как хочешь — это нужно будет повторить.',
-                      onPlace: notifier.placeAt,
-                      onSelect: notifier.select,
-                      onRotate: notifier.rotate,
-                      onDeselect: notifier.deselect,
-                      onFinish: notifier.finishArrange,
-                      showTimer: false,
-                      wide: wide,
-                    ),
-                    DuelPhase.introMemorize => _Intro(
-                      tokens: tokens,
-                      emoji: '👀',
-                      title: '${_playerName(state.reproducer)}, приготовься',
-                      body:
-                          'Сейчас покажем раскладку ${memoryDuelShowSeconds.toStringAsFixed(0)} '
-                          'секунд — запомни и повтори её теми же фигурами.',
-                      button: 'Показать раскладку',
-                      onTap: notifier.proceed,
-                      onBack: () => context.go('/'),
-                    ),
-                    DuelPhase.memorize =>
-                      _ShowPhase(tokens: tokens, state: state, wide: wide),
-                    DuelPhase.reproduce => _PlacePhase(
-                      tokens: tokens,
-                      state: state,
-                      title: '🧠 ${_playerName(state.reproducer)}: повтори',
-                      hint: 'Воспроизведи раскладку по памяти.',
-                      onPlace: notifier.placeAt,
-                      onSelect: notifier.select,
-                      onRotate: notifier.rotate,
-                      onDeselect: notifier.deselect,
-                      onFinish: notifier.finishReproduce,
-                      showTimer: true,
-                      wide: wide,
-                    ),
-                    DuelPhase.roundResult => _RoundResult(
-                      tokens: tokens,
-                      state: state,
-                      onNext: notifier.proceed,
-                    ),
-                    DuelPhase.done => _Done(
-                      tokens: tokens,
-                      state: state,
-                      onAgain: () {
-                        final seed =
-                            DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
-                        notifier.restart(seed);
-                      },
-                      onMenu: () => context.go('/'),
-                    ),
-                      },
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 320),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        child: KeyedSubtree(
+                          key: ValueKey(state.phase),
+                          child: switch (state.phase) {
+                            DuelPhase.introArrange => _Intro(
+                              tokens: tokens,
+                              icon: Icons.visibility_off_outlined,
+                              title:
+                                  '${_playerName(state.arranger)} расставляет',
+                              body:
+                                  'Раунд ${state.round + 1}. ${_playerName(state.reproducer)} '
+                                  'не подсматривает! Расставь $memoryDuelPieces фигур — '
+                                  'соперник будет их запоминать.',
+                              button: 'Я готов расставлять',
+                              onTap: notifier.proceed,
+                              onBack: () => context.go('/'),
+                            ),
+                            DuelPhase.arrange => _PlacePhase(
+                              tokens: tokens,
+                              state: state,
+                              titleIcon: Icons.extension_outlined,
+                              title:
+                                  '${_playerName(state.arranger)}: расставь узор',
+                              hint:
+                                  'Поставь фигуры как хочешь — это нужно будет повторить.',
+                              onPlace: notifier.placeAt,
+                              onSelect: notifier.select,
+                              onRotate: notifier.rotate,
+                              onDeselect: notifier.deselect,
+                              onFinish: notifier.finishArrange,
+                              showTimer: false,
+                              wide: wide,
+                            ),
+                            DuelPhase.introMemorize => _Intro(
+                              tokens: tokens,
+                              icon: Icons.visibility_outlined,
+                              title:
+                                  '${_playerName(state.reproducer)}, приготовься',
+                              body:
+                                  'Сейчас покажем раскладку ${memoryDuelShowSeconds.toStringAsFixed(0)} '
+                                  'секунд — запомни и повтори её теми же фигурами.',
+                              button: 'Показать раскладку',
+                              onTap: notifier.proceed,
+                              onBack: () => context.go('/'),
+                            ),
+                            DuelPhase.memorize => _ShowPhase(
+                              tokens: tokens,
+                              state: state,
+                              wide: wide,
+                            ),
+                            DuelPhase.reproduce => _PlacePhase(
+                              tokens: tokens,
+                              state: state,
+                              titleIcon: Icons.psychology_outlined,
+                              title:
+                                  '${_playerName(state.reproducer)}: повтори',
+                              hint: 'Воспроизведи раскладку по памяти.',
+                              onPlace: notifier.placeAt,
+                              onSelect: notifier.select,
+                              onRotate: notifier.rotate,
+                              onDeselect: notifier.deselect,
+                              onFinish: notifier.finishReproduce,
+                              showTimer: true,
+                              wide: wide,
+                            ),
+                            DuelPhase.roundResult => _RoundResult(
+                              tokens: tokens,
+                              state: state,
+                              onNext: notifier.proceed,
+                            ),
+                            DuelPhase.done => _Done(
+                              tokens: tokens,
+                              state: state,
+                              onAgain: () {
+                                final seed =
+                                    DateTime.now().millisecondsSinceEpoch &
+                                    0x7fffffff;
+                                notifier.restart(seed);
+                              },
+                              onMenu: () => context.go('/'),
+                            ),
+                          },
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
                 );
               },
             ),
@@ -183,7 +196,7 @@ class _MemoryDuelScreenState extends ConsumerState<MemoryDuelScreen> {
 /// Заставка-«передай устройство» с пояснением и кнопкой продолжения.
 class _Intro extends StatelessWidget {
   final BlockDuelTheme tokens;
-  final String emoji;
+  final IconData icon;
   final String title;
   final String body;
   final String button;
@@ -192,7 +205,7 @@ class _Intro extends StatelessWidget {
 
   const _Intro({
     required this.tokens,
-    required this.emoji,
+    required this.icon,
     required this.title,
     required this.body,
     required this.button,
@@ -213,7 +226,18 @@ class _Intro extends StatelessWidget {
           ),
         ),
         const Spacer(),
-        Text(emoji, textAlign: TextAlign.center, style: const TextStyle(fontSize: 56)),
+        Center(
+          child: Container(
+            width: 96,
+            height: 96,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tokens.p0.withValues(alpha: 0.12),
+              border: Border.all(color: tokens.p0.withValues(alpha: 0.5)),
+            ),
+            child: Icon(icon, size: 44, color: tokens.p0),
+          ),
+        ),
         const SizedBox(height: 12),
         Text(
           title,
@@ -236,6 +260,7 @@ class _Intro extends StatelessWidget {
           onPressed: onTap,
           style: FilledButton.styleFrom(
             backgroundColor: tokens.p0,
+            foregroundColor: tokens.onAccent,
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
           child: Text(button),
@@ -251,6 +276,7 @@ class _PlacePhase extends StatelessWidget {
   final BlockDuelTheme tokens;
   final MemoryDuelState state;
   final String title;
+  final IconData titleIcon;
   final String hint;
   final void Function(int, int) onPlace;
   final void Function(String) onSelect;
@@ -264,6 +290,7 @@ class _PlacePhase extends StatelessWidget {
     required this.tokens,
     required this.state,
     required this.title,
+    required this.titleIcon,
     required this.hint,
     required this.onPlace,
     required this.onSelect,
@@ -280,8 +307,10 @@ class _PlacePhase extends StatelessWidget {
     final timerHeader = Row(
       children: [
         Expanded(
-          child: Text(
-            title,
+          child: IconTitle(
+            icon: titleIcon,
+            text: title,
+            iconColor: tokens.p0,
             style: TextStyle(
               color: tokens.ink,
               fontSize: 17,
@@ -332,10 +361,11 @@ class _PlacePhase extends StatelessWidget {
       hint: 'Осталось фигур: ${game.currentPlayer.hand.length} · $hint',
     );
     final finishBtn = Center(
-      child: TextButton(
+      child: TextButton.icon(
         onPressed: onFinish,
-        child: Text(
-          'Готово →',
+        icon: Icon(Icons.check, size: 18, color: tokens.p0),
+        label: Text(
+          'Готово',
           style: TextStyle(color: tokens.p0, fontWeight: FontWeight.w700),
         ),
       ),
@@ -405,8 +435,10 @@ class _ShowPhase extends StatelessWidget {
     final timerHeader = Row(
       children: [
         Expanded(
-          child: Text(
-            '👀 Запоминай!',
+          child: IconTitle(
+            icon: Icons.visibility_outlined,
+            text: 'Запоминай!',
+            iconColor: tokens.p0,
             style: TextStyle(
               color: tokens.ink,
               fontSize: 18,
@@ -511,11 +543,15 @@ class _RoundResult extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Spacer(),
-        Text(
-          (result?.perfect ?? false)
-              ? '🎯 Идеально!'
-              : '✅ Раунд ${state.round + 1} сыгран',
-          textAlign: TextAlign.center,
+        IconTitle(
+          icon: (result?.perfect ?? false)
+              ? Icons.gps_fixed
+              : Icons.check_circle_outline,
+          text: (result?.perfect ?? false)
+              ? 'Идеально!'
+              : 'Раунд ${state.round + 1} сыгран',
+          center: true,
+          iconColor: tokens.good,
           style: TextStyle(
             color: tokens.ink,
             fontSize: 22,
@@ -536,6 +572,7 @@ class _RoundResult extends StatelessWidget {
           onPressed: onNext,
           style: FilledButton.styleFrom(
             backgroundColor: tokens.p0,
+            foregroundColor: tokens.onAccent,
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
           child: Text(last ? 'Показать итог' : 'Дальше — меняемся ролями'),
@@ -565,16 +602,16 @@ class _Done extends StatelessWidget {
     final winner = state.winner;
     final s0 = state.reproResult[0]?.score ?? 0;
     final s1 = state.reproResult[1]?.score ?? 0;
-    final title = winner == null
-        ? '🤝 Ничья!'
-        : '🏆 ${_playerName(winner)} победил';
+    final title = winner == null ? 'Ничья!' : '${_playerName(winner)} победил';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Spacer(),
-        Text(
-          title,
-          textAlign: TextAlign.center,
+        IconTitle(
+          icon: winner == null ? Icons.handshake_outlined : Icons.emoji_events,
+          text: title,
+          center: true,
+          iconColor: tokens.p0,
           style: TextStyle(
             color: tokens.ink,
             fontSize: 24,
@@ -617,6 +654,7 @@ class _Done extends StatelessWidget {
                 onPressed: onAgain,
                 style: FilledButton.styleFrom(
                   backgroundColor: tokens.p0,
+                  foregroundColor: tokens.onAccent,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 child: const Text('Ещё раз'),

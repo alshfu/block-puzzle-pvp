@@ -24,6 +24,7 @@ import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
 import '../widgets/board_view.dart';
 import '../widgets/hand_view.dart';
+import '../widgets/icon_title.dart';
 import '../widgets/piece_controls.dart';
 
 /// Доступен ли поворот фигуры [p] при правилах [cfg] (> 1 ориентации).
@@ -60,8 +61,7 @@ class _MemorySoloScreenState extends ConsumerState<MemorySoloScreen> {
 
   /// Запускает попытку выбранного уровня со seed от системного времени.
   void _start(MemoryDifficulty difficulty) {
-    final seed =
-        DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
+    final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
     ref.read(memorySoloProvider.notifier).start(difficulty, seed);
   }
 
@@ -89,7 +89,8 @@ class _MemorySoloScreenState extends ConsumerState<MemorySoloScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= _soloSideBySideWidth;
-                final playing = state.phase == MemoryPhase.showing ||
+                final playing =
+                    state.phase == MemoryPhase.showing ||
                     state.phase == MemoryPhase.reconstruct;
                 final body = switch (state.phase) {
                   MemoryPhase.pickDifficulty => _PickDifficulty(
@@ -173,8 +174,10 @@ class _PickDifficulty extends ConsumerWidget {
               icon: Icon(Icons.arrow_back, color: tokens.ink),
             ),
             const SizedBox(width: 4),
-            Text(
-              '🧠 Память: соло',
+            IconTitle(
+              icon: Icons.psychology_outlined,
+              text: 'Память: соло',
+              iconColor: tokens.p0,
               style: TextStyle(
                 color: tokens.ink,
                 fontSize: 20,
@@ -270,13 +273,25 @@ class _DifficultyCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        '🏆 $best',
-                        style: TextStyle(
-                          color: tokens.p0,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.emoji_events_outlined,
+                            size: 16,
+                            color: tokens.p0,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$best',
+                            style: TextStyle(
+                              color: tokens.p0,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: tokens.fontMono,
+                            ),
+                          ),
+                        ],
                       ),
                       Text(
                         'рекорд',
@@ -317,14 +332,19 @@ class _PlayPhase extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final game = state.game!;
     final notifier = ref.read(memorySoloProvider.notifier);
-    final title = showing ? '👀 Запомни раскладку' : '🧩 Собери по памяти';
+    final title = showing ? 'Запомни раскладку' : 'Собери по памяти';
+    final titleIcon = showing
+        ? Icons.visibility_outlined
+        : Icons.extension_outlined;
     final placed = showing ? 0 : state.game!.currentPlayer.hand.length;
 
     final timerHeader = Row(
       children: [
         Expanded(
-          child: Text(
-            title,
+          child: IconTitle(
+            icon: titleIcon,
+            text: title,
+            iconColor: tokens.p0,
             style: TextStyle(
               color: tokens.ink,
               fontSize: 18,
@@ -339,6 +359,7 @@ class _PlayPhase extends ConsumerWidget {
             color: state.phaseRatio < 0.25 ? tokens.bad : tokens.ink,
             fontSize: 18,
             fontWeight: FontWeight.w800,
+            fontFamily: tokens.fontMono,
           ),
         ),
       ],
@@ -388,10 +409,11 @@ class _PlayPhase extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Center(
-              child: TextButton(
+              child: TextButton.icon(
                 onPressed: notifier.finishNow,
-                child: Text(
-                  'Готово →',
+                icon: Icon(Icons.check, size: 18, color: tokens.p0),
+                label: Text(
+                  'Готово',
                   style: TextStyle(
                     color: tokens.p0,
                     fontWeight: FontWeight.w700,
@@ -461,20 +483,22 @@ class _DonePhase extends StatelessWidget {
   Widget build(BuildContext context) {
     final result = state.result!;
     final pct = (result.accuracy * 100).round();
-    final headline = result.perfect
-        ? '🎉 Идеально!'
+    final (headline, headlineIcon) = result.perfect
+        ? ('Идеально!', Icons.celebration_outlined)
         : pct >= 80
-        ? '👏 Отлично!'
+        ? ('Отлично!', Icons.thumb_up_alt_outlined)
         : pct >= 50
-        ? '🙂 Неплохо'
-        : '🧐 Тренируйся ещё';
+        ? ('Неплохо', Icons.sentiment_satisfied_alt)
+        : ('Тренируйся ещё', Icons.fitness_center);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 8),
-        Text(
-          headline,
-          textAlign: TextAlign.center,
+        IconTitle(
+          icon: headlineIcon,
+          text: headline,
+          center: true,
+          iconColor: tokens.p0,
           style: TextStyle(
             color: tokens.ink,
             fontSize: 24,
@@ -514,9 +538,10 @@ class _DonePhase extends StatelessWidget {
         ),
         if (state.newRecord) ...[
           const SizedBox(height: 8),
-          Text(
-            '🏆 Новый рекорд!',
-            textAlign: TextAlign.center,
+          IconTitle(
+            icon: Icons.emoji_events,
+            text: 'Новый рекорд!',
+            center: true,
             style: TextStyle(
               color: tokens.p0,
               fontSize: 15,
@@ -555,6 +580,7 @@ class _DonePhase extends StatelessWidget {
                 onPressed: onAgain,
                 style: FilledButton.styleFrom(
                   backgroundColor: tokens.p0,
+                  foregroundColor: tokens.onAccent,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 child: const Text('Ещё раз'),
@@ -573,11 +599,7 @@ class _Stat extends StatelessWidget {
   final String label;
   final String value;
 
-  const _Stat({
-    required this.tokens,
-    required this.label,
-    required this.value,
-  });
+  const _Stat({required this.tokens, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -589,6 +611,7 @@ class _Stat extends StatelessWidget {
             color: tokens.ink,
             fontSize: 20,
             fontWeight: FontWeight.w800,
+            fontFamily: tokens.fontMono,
           ),
         ),
         const SizedBox(height: 2),

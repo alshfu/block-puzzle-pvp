@@ -22,12 +22,30 @@ import '../widgets/screen_scaffold.dart';
 
 /// Палитра свотчей для выбора цвета поля.
 const List<Color> _swatches = [
-  Color(0xFF0E1116), Color(0xFF070A12), Color(0xFF1A1030), Color(0xFF112022),
-  Color(0xFF161B22), Color(0xFF0E1422), Color(0xFFFFEAF6), Color(0xFFF4E6FF),
-  Color(0xFFE7EDF3), Color(0xFFEAF0FF), Color(0xFF4A235A), Color(0xFFFFFFFF),
-  Color(0xFFFF9D42), Color(0xFFFFD23F), Color(0xFFFF4D97), Color(0xFFEF5350),
-  Color(0xFF36D6E7), Color(0xFF3AA6FF), Color(0xFF42A5F5), Color(0xFF2BBDB8),
-  Color(0xFF37D67A), Color(0xFF66BB6A), Color(0xFFAB47BC), Color(0xFFFFCA28),
+  Color(0xFF0E1116),
+  Color(0xFF070A12),
+  Color(0xFF1A1030),
+  Color(0xFF112022),
+  Color(0xFF161B22),
+  Color(0xFF0E1422),
+  Color(0xFFFFEAF6),
+  Color(0xFFF4E6FF),
+  Color(0xFFE7EDF3),
+  Color(0xFFEAF0FF),
+  Color(0xFF4A235A),
+  Color(0xFFFFFFFF),
+  Color(0xFFFF9D42),
+  Color(0xFFFFD23F),
+  Color(0xFFFF4D97),
+  Color(0xFFEF5350),
+  Color(0xFF36D6E7),
+  Color(0xFF3AA6FF),
+  Color(0xFF42A5F5),
+  Color(0xFF2BBDB8),
+  Color(0xFF37D67A),
+  Color(0xFF66BB6A),
+  Color(0xFFAB47BC),
+  Color(0xFFFFCA28),
 ];
 
 /// Редактируемые поля палитры.
@@ -132,8 +150,15 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
         ),
         const SizedBox(height: 14),
         // Базовый пресет (шрифты/радиусы).
-        Text('Основа (шрифт и форма)',
-            style: TextStyle(color: theme.muted, fontSize: 12)),
+        Text(
+          'ОСНОВА (ШРИФТ И ФОРМА)',
+          style: TextStyle(
+            color: theme.muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
+          ),
+        ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -141,6 +166,16 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
             for (final id in themeOrder)
               ChoiceChip(
                 label: Text(blockDuelThemes[id]!.label),
+                labelStyle: TextStyle(
+                  color: _draft.base == id ? theme.onAccent : theme.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+                selectedColor: theme.p0,
+                backgroundColor: theme.panel,
+                checkmarkColor: theme.onAccent,
+                side: BorderSide(
+                  color: _draft.base == id ? theme.p0 : theme.line,
+                ),
                 selected: _draft.base == id,
                 onSelected: (_) =>
                     setState(() => _draft = _draft.copyWith(base: id)),
@@ -149,7 +184,15 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
         ),
         const SizedBox(height: 14),
         // Выбор редактируемого поля.
-        Text('Цвета', style: TextStyle(color: theme.muted, fontSize: 12)),
+        Text(
+          'ЦВЕТА',
+          style: TextStyle(
+            color: theme.muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
+          ),
+        ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -190,6 +233,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
           label: const Text('Сохранить и надеть'),
           style: FilledButton.styleFrom(
             backgroundColor: theme.p0,
+            foregroundColor: theme.onAccent,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
         ),
@@ -197,7 +241,9 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () {
-              ref.read(customThemesControllerProvider.notifier).delete(_draft.id);
+              ref
+                  .read(customThemesControllerProvider.notifier)
+                  .delete(_draft.id);
               context.go('/settings');
             },
             icon: const Icon(Icons.delete_outline),
@@ -266,8 +312,9 @@ class _Preview extends StatelessWidget {
                               3 => tokens.good,
                               _ => tokens.cell,
                             },
-                            borderRadius:
-                                BorderRadius.circular(tokens.cellRadius),
+                            borderRadius: BorderRadius.circular(
+                              tokens.cellRadius,
+                            ),
                             border: v == 0
                                 ? Border.all(color: tokens.cellLine)
                                 : null,
@@ -293,19 +340,27 @@ class _Preview extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text('превью темы',
-                    style: TextStyle(color: tokens.muted, fontSize: 12)),
+                Text(
+                  'превью темы',
+                  style: TextStyle(color: tokens.muted, fontSize: 12),
+                ),
                 const SizedBox(height: 10),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: tokens.p0,
                     borderRadius: BorderRadius.circular(tokens.btnRadius),
                   ),
-                  child: const Text('Кнопка',
-                      style: TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w700)),
+                  child: Text(
+                    'Кнопка',
+                    style: TextStyle(
+                      color: tokens.onAccent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -334,34 +389,39 @@ class _FieldChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: theme.panel,
-          borderRadius: BorderRadius.circular(theme.btnRadius),
-          border: Border.all(
-            color: selected ? theme.p0 : theme.line,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: theme.line),
-              ),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Цвет: $label',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(theme.btnRadius),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: theme.panel,
+            borderRadius: BorderRadius.circular(theme.btnRadius),
+            border: Border.all(
+              color: selected ? theme.p0 : theme.line,
+              width: selected ? 2 : 1,
             ),
-            const SizedBox(width: 6),
-            Text(label, style: TextStyle(color: theme.ink, fontSize: 12)),
-          ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: theme.line),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(color: theme.ink, fontSize: 12)),
+            ],
+          ),
         ),
       ),
     );
@@ -384,19 +444,28 @@ class _Swatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected ? Colors.white : line,
-            width: selected ? 3 : 1,
+    // Галочка цвета с максимальным контрастом к свотчу — выбор виден не
+    // только по рамке (белая рамка терялась на светлых цветах).
+    final mark = color.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Цвет #${color.toARGB32().toRadixString(16).substring(2)}',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? mark : line,
+              width: selected ? 2 : 1,
+            ),
           ),
+          child: selected ? Icon(Icons.check, size: 18, color: mark) : null,
         ),
       ),
     );
