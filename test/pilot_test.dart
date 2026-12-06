@@ -84,15 +84,15 @@ void main() {
         .first;
     await tester.tap(firstSlot);
     await tester.pump();
-    expect(find.textContaining('повернуть'), findsOneWidget);
+    expect(find.textContaining('Повернуть'), findsOneWidget);
 
     final boardRect = tester.getRect(find.byType(BoardView));
     await tester.tapAt(boardRect.topLeft + const Offset(12, 12));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('← меню'), findsOneWidget);
-    await tester.tap(find.text('← меню'));
+    expect(find.text('Меню'), findsOneWidget);
+    await tester.tap(find.text('Меню'));
     await tester.pumpAndSettle();
     expect(find.text('BlockDuel · v2.0'), findsOneWidget);
   });

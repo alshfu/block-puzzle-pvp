@@ -547,7 +547,9 @@ class _GameScreenState extends ConsumerState<GameScreen>
             .read(dailyControllerProvider.notifier)
             .recordGame(DailyGameEvent(won: won && !draw, coinsEarned: coins));
         // Недельные/сезонные квесты (ROADMAP § 8.4).
-        ref.read(questsControllerProvider.notifier).recordEvent(
+        ref
+            .read(questsControllerProvider.notifier)
+            .recordEvent(
               QuestEvent(
                 won: won && !draw,
                 perfect: _matchPerfect,
@@ -602,7 +604,8 @@ class _GameScreenState extends ConsumerState<GameScreen>
                           .watch(settingsControllerProvider)
                           .ghostEnabled,
                       // Доступность (§ 10.3): нейтральные клетки — игнор скинов.
-                      skin: ref.watch(
+                      skin:
+                          ref.watch(
                             settingsControllerProvider.select(
                               (s) => s.accessibilityNeutralSkins,
                             ),
@@ -613,8 +616,9 @@ class _GameScreenState extends ConsumerState<GameScreen>
                             ),
                       // Призрак под курсором-клавиатуры — только когда фигура
                       // выбрана (иначе ставить нечего).
-                      keyboardCursor:
-                          state.selectedPiece != null ? _kbCursor : null,
+                      keyboardCursor: state.selectedPiece != null
+                          ? _kbCursor
+                          : null,
                     );
                     final topBar = _TopBar(
                       theme: theme,
@@ -1005,13 +1009,24 @@ class _TopBar extends StatelessWidget {
       children: [
         _IconButton(
           theme: theme,
-          label: '← меню',
+          icon: Icons.arrow_back,
+          label: 'Меню',
           onTap: () => context.go('/'),
         ),
         const Spacer(),
-        _IconButton(theme: theme, label: '⏸ пауза', onTap: onPause),
+        _IconButton(
+          theme: theme,
+          icon: Icons.pause,
+          label: 'Пауза',
+          onTap: onPause,
+        ),
         const SizedBox(width: 8),
-        _IconButton(theme: theme, label: '↺ новая', onTap: onNewGame),
+        _IconButton(
+          theme: theme,
+          icon: Icons.refresh,
+          label: 'Новая',
+          onTap: onNewGame,
+        ),
       ],
     );
   }
@@ -1064,11 +1079,17 @@ class _Controls extends StatelessWidget {
       children: [
         _IconButton(
           theme: theme,
-          label: '↻ повернуть',
+          icon: Icons.rotate_right,
+          label: 'Повернуть',
           onTap: canRotate ? onRotate : null,
         ),
         const SizedBox(width: 10),
-        _IconButton(theme: theme, label: '✕ снять', onTap: onDeselect),
+        _IconButton(
+          theme: theme,
+          icon: Icons.close,
+          label: 'Снять',
+          onTap: onDeselect,
+        ),
       ],
     );
   }
@@ -1078,12 +1099,14 @@ class _Controls extends StatelessWidget {
 class _IconButton extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
+  final IconData? icon;
   final VoidCallback? onTap;
 
   const _IconButton({
     required this.theme,
     required this.label,
     required this.onTap,
+    this.icon,
   });
 
   @override
@@ -1102,13 +1125,22 @@ class _IconButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(theme.btnRadius),
               border: Border.all(color: theme.line),
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: theme.ink,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: theme.ink),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: theme.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1231,6 +1263,13 @@ class _GameOverOverlay extends StatelessWidget {
             color: theme.panel,
             borderRadius: BorderRadius.circular(theme.cardRadius),
             border: Border.all(color: theme.line),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
+              ),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1269,14 +1308,35 @@ class _GameOverOverlay extends StatelessWidget {
               ],
               const SizedBox(height: 10),
               // Награды за матч (ТЗ §8.1): XP + монеты.
-              Text(
-                '+$gainedXp XP   ·   +$gainedCoins 🪙',
-                style: TextStyle(
-                  color: theme.good,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: theme.fontMono,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '+$gainedXp XP',
+                    style: TextStyle(
+                      color: theme.good,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: theme.fontMono,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Icon(
+                    Icons.monetization_on_outlined,
+                    size: 16,
+                    color: theme.good,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '+$gainedCoins',
+                    style: TextStyle(
+                      color: theme.good,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: theme.fontMono,
+                    ),
+                  ),
+                ],
               ),
               // Баннер серии побед (от 2 подряд).
               if (winStreak >= 2) ...[
@@ -1291,13 +1351,24 @@ class _GameOverOverlay extends StatelessWidget {
                     borderRadius: BorderRadius.circular(theme.btnRadius),
                     border: Border.all(color: theme.p0),
                   ),
-                  child: Text(
-                    '🔥 Серия побед ×$winStreak',
-                    style: TextStyle(
-                      color: theme.p0,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.local_fire_department,
+                        size: 16,
+                        color: theme.p0,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Серия побед ×$winStreak',
+                        style: TextStyle(
+                          color: theme.p0,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -1322,11 +1393,17 @@ class _GameOverOverlay extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _IconButton(theme: theme, label: '← меню', onTap: onMenu),
+                  _IconButton(
+                    theme: theme,
+                    icon: Icons.arrow_back,
+                    label: 'Меню',
+                    onTap: onMenu,
+                  ),
                   const SizedBox(width: 12),
                   _IconButton(
                     theme: theme,
-                    label: '↺ Реванш',
+                    icon: Icons.refresh,
+                    label: 'Реванш',
                     onTap: onNewGame,
                   ),
                 ],

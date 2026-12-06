@@ -84,7 +84,7 @@ void main() {
     await tester.tap(firstSlot);
     await tester.pump();
     // Появилась подсказка про поворот/снятие — значит фигура выбрана.
-    expect(find.textContaining('повернуть'), findsOneWidget);
+    expect(find.textContaining('Повернуть'), findsOneWidget);
 
     // Ставим её в верхний-левый угол доски (тап у начала доски).
     final boardRect = tester.getRect(find.byType(BoardView));
@@ -93,10 +93,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     // После хода всё ещё на игровом экране (есть кнопка возврата в меню).
-    expect(find.text('← меню'), findsOneWidget);
+    expect(find.text('Меню'), findsOneWidget);
 
     // Возврат в меню.
-    await tester.tap(find.text('← меню'));
+    await tester.tap(find.text('Меню'));
     await tester.pumpAndSettle();
     expect(find.text('BlockDuel · v2.0'), findsOneWidget);
   });

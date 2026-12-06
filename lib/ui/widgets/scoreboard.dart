@@ -67,8 +67,12 @@ class _PlayerCard extends StatelessWidget {
     final p = state.players[player];
     final active = !state.gameOver && state.current == player;
     final color = theme.playerColor(player);
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      // Плавная смена подсветки активного игрока + мягкое свечение: ход
+      // читается с первого взгляда, без резкого «мигания» рамки.
       decoration: BoxDecoration(
         color: theme.panel,
         borderRadius: BorderRadius.circular(theme.cardRadius),
@@ -76,6 +80,15 @@ class _PlayerCard extends StatelessWidget {
           color: active ? color : theme.line,
           width: active ? 2 : 1,
         ),
+        boxShadow: active
+            ? [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.28),
+                  blurRadius: 14,
+                  spreadRadius: 0,
+                ),
+              ]
+            : null,
       ),
       child: Row(
         children: [
@@ -90,7 +103,7 @@ class _PlayerCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  p.name,
+                  active ? '${p.name} · ход' : p.name,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: theme.ink,
