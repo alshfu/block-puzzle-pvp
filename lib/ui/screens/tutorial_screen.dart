@@ -77,11 +77,16 @@ class TutorialScreen extends ConsumerWidget {
                     // Прогресс-бар.
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: st.progress.clamp(0.0, 1.0),
-                        minHeight: 8,
-                        backgroundColor: theme.panel,
-                        valueColor: AlwaysStoppedAnimation(theme.p0),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: st.progress.clamp(0.0, 1.0)),
+                        duration: const Duration(milliseconds: 400),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, v, _) => LinearProgressIndicator(
+                          value: v,
+                          minHeight: 8,
+                          backgroundColor: theme.panel,
+                          valueColor: AlwaysStoppedAnimation(theme.p0),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -125,14 +130,25 @@ class TutorialScreen extends ConsumerWidget {
                       skin: skin,
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      st.statusMsg,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: st.doneStep ? theme.good : theme.muted,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (st.doneStep) ...[
+                          Icon(Icons.check_circle, size: 16, color: theme.good),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            st.statusMsg,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: st.doneStep ? theme.good : theme.muted,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     HandView(
@@ -150,19 +166,25 @@ class TutorialScreen extends ConsumerWidget {
                     if (st.doneStep)
                       _PrimaryButton(
                         theme: theme,
+                        icon: last ? Icons.flag : Icons.arrow_forward,
                         label: last
-                            ? '🪙 Завершить · +$tutorialRewardCoins'
-                            : 'Дальше →',
+                            ? 'Завершить · +$tutorialRewardCoins монет'
+                            : 'Дальше',
                         onTap: () {
                           if (vm.next()) context.go('/');
                         },
                       )
                     else
                       Center(
-                        child: TextButton(
+                        child: TextButton.icon(
                           onPressed: vm.retry,
-                          child: Text(
-                            '↻ Заново',
+                          icon: Icon(
+                            Icons.refresh,
+                            size: 18,
+                            color: theme.muted,
+                          ),
+                          label: Text(
+                            'Заново',
                             style: TextStyle(color: theme.muted),
                           ),
                         ),
@@ -185,15 +207,24 @@ class _BackButton extends StatelessWidget {
   const _BackButton({required this.theme, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: theme.panel,
-    borderRadius: BorderRadius.circular(theme.btnRadius),
-    child: InkWell(
+  Widget build(BuildContext context) => Tooltip(
+    message: 'В меню',
+    child: Material(
+      color: theme.panel,
       borderRadius: BorderRadius.circular(theme.btnRadius),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Text('←', style: TextStyle(color: theme.ink, fontSize: 16)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(theme.btnRadius),
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(theme.btnRadius),
+            border: Border.all(color: theme.line),
+          ),
+          child: Icon(Icons.arrow_back, size: 20, color: theme.ink),
+        ),
       ),
     ),
   );
@@ -203,32 +234,59 @@ class _BackButton extends StatelessWidget {
 class _PrimaryButton extends StatelessWidget {
   final BlockDuelTheme theme;
   final String label;
+  final IconData? icon;
   final VoidCallback onTap;
   const _PrimaryButton({
     required this.theme,
     required this.label,
     required this.onTap,
+    this.icon,
   });
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: theme.p0,
-    borderRadius: BorderRadius.circular(theme.btnRadius),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(theme.btnRadius),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: theme.bg,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    final fg = theme.kind == Brightness.dark ? theme.bg : Colors.white;
+    final radius = BorderRadius.circular(theme.btnRadius);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: theme.p0.withValues(alpha: 0.35),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: theme.p0,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (icon != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(icon, size: 18, color: fg),
+                ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

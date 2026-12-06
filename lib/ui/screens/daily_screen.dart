@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import '../../daily/daily.dart';
 import '../../daily/daily_controller.dart';
 import '../design_tokens.dart';
+import '../widgets/reward_label.dart';
 import '../widgets/screen_scaffold.dart';
 
 /// Экран ежедневных квестов.
@@ -37,9 +38,24 @@ class DailyScreen extends ConsumerWidget {
       theme: theme,
       onBack: () => context.go('/'),
       children: [
-        Text(
-          'Обновляются каждый день',
-          style: TextStyle(color: theme.muted, fontSize: 12),
+        Row(
+          children: [
+            Icon(Icons.schedule, size: 14, color: theme.muted),
+            const SizedBox(width: 6),
+            Text(
+              'Обновляются каждый день в 00:00',
+              style: TextStyle(color: theme.muted, fontSize: 12),
+            ),
+            const Spacer(),
+            Text(
+              '${daily.claimed.length}/${daily.questIds.length}',
+              style: TextStyle(
+                color: theme.muted,
+                fontSize: 12,
+                fontFamily: theme.fontMono,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         for (final id in daily.questIds)
@@ -91,7 +107,16 @@ class _QuestTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(quest.icon, style: const TextStyle(fontSize: 24)),
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.ink.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(theme.btnRadius),
+                ),
+                child: Text(quest.icon, style: const TextStyle(fontSize: 22)),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -105,9 +130,12 @@ class _QuestTile extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Text(
-                      'Награда: ${quest.reward} 🪙',
-                      style: TextStyle(color: theme.muted, fontSize: 12),
+                    const SizedBox(height: 3),
+                    RewardLabel(
+                      theme: theme,
+                      coins: quest.reward,
+                      crystals: 0,
+                      color: theme.muted,
                     ),
                   ],
                 ),
@@ -126,19 +154,24 @@ class _QuestTile extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(theme.btnRadius),
-                  child: LinearProgressIndicator(
-                    value: ratio,
-                    minHeight: 8,
-                    backgroundColor: theme.panel2,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      done ? theme.good : theme.p0,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: ratio),
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 8,
+                      backgroundColor: theme.panel2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        done ? theme.good : theme.p0,
+                      ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               Text(
-                '$progress/${quest.target}',
+                '${progress.clamp(0, quest.target)}/${quest.target}',
                 style: TextStyle(
                   color: theme.muted,
                   fontSize: 12,
@@ -170,7 +203,10 @@ class _ClaimButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (claimed) {
-      return Icon(Icons.check_circle, color: theme.good, size: 22);
+      return Tooltip(
+        message: 'Награда получена',
+        child: Icon(Icons.check_circle, color: theme.good, size: 24),
+      );
     }
     return Material(
       color: done ? theme.p0 : theme.panel2,
@@ -178,7 +214,9 @@ class _ClaimButton extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(theme.btnRadius),
         onTap: done ? onClaim : null,
-        child: Padding(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Text(
             'Забрать',
