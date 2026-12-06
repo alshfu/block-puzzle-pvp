@@ -18,6 +18,7 @@ import '../../profile/profile_controller.dart';
 import '../../progression/season_pass.dart';
 import '../../progression/season_pass_controller.dart';
 import '../design_tokens.dart';
+import '../widgets/reward_label.dart';
 import '../widgets/screen_scaffold.dart';
 
 /// Экран сезонного пропуска.
@@ -66,19 +67,26 @@ class SeasonPassScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(theme.btnRadius),
-                child: LinearProgressIndicator(
-                  value: pass.tier >= seasonTiers ? 1.0 : ratio,
-                  minHeight: 10,
-                  backgroundColor: theme.panel2,
-                  valueColor: AlwaysStoppedAnimation<Color>(theme.p0),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    end: pass.tier >= seasonTiers ? 1.0 : ratio,
+                  ),
+                  duration: const Duration(milliseconds: 500),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, _) => LinearProgressIndicator(
+                    value: v,
+                    minHeight: 10,
+                    backgroundColor: theme.panel2,
+                    valueColor: AlwaysStoppedAnimation<Color>(theme.p0),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 pass.tier >= seasonTiers
-                    ? 'Пропуск пройден полностью 🏆'
+                    ? 'Пропуск пройден полностью'
                     : 'XP: ${seasonXpInTier(pass.xp)} / $seasonXpPerTier до '
-                        'уровня ${pass.tier + 1}',
+                          'уровня ${pass.tier + 1}',
                 style: TextStyle(color: theme.muted, fontSize: 12),
               ),
               const SizedBox(height: 4),
@@ -104,7 +112,9 @@ class SeasonPassScreen extends ConsumerWidget {
                 final have = ref.read(profileControllerProvider).crystals;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Нужно $seasonPremiumPrice 💎 (у тебя $have)'),
+                    content: Text(
+                      'Нужно $seasonPremiumPrice кристаллов (у тебя $have)',
+                    ),
                   ),
                 );
                 return;
@@ -112,9 +122,12 @@ class SeasonPassScreen extends ConsumerWidget {
               ref.read(seasonPassControllerProvider.notifier).buyPremium();
             },
             icon: const Icon(Icons.workspace_premium),
-            label: Text('Купить премиум-трек — $seasonPremiumPrice 💎'),
+            label: Text('Купить премиум-трек — $seasonPremiumPrice кристаллов'),
             style: FilledButton.styleFrom(
               backgroundColor: theme.p0,
+              foregroundColor: theme.kind == Brightness.dark
+                  ? theme.bg
+                  : Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
           )
@@ -123,27 +136,37 @@ class SeasonPassScreen extends ConsumerWidget {
             children: [
               Icon(Icons.workspace_premium, color: theme.good, size: 18),
               const SizedBox(width: 6),
-              Text('Премиум-трек активен',
-                  style: TextStyle(
-                      color: theme.good, fontWeight: FontWeight.w700)),
+              Text(
+                'Премиум-трек активен',
+                style: TextStyle(
+                  color: theme.good,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
         const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
-              child: Text('Уровень',
-                  style: TextStyle(color: theme.muted, fontSize: 11)),
+              child: Text(
+                'Уровень',
+                style: TextStyle(color: theme.muted, fontSize: 11),
+              ),
             ),
             Expanded(
               flex: 2,
-              child: Text('Бесплатно',
-                  style: TextStyle(color: theme.muted, fontSize: 11)),
+              child: Text(
+                'Бесплатно',
+                style: TextStyle(color: theme.muted, fontSize: 11),
+              ),
             ),
             Expanded(
               flex: 2,
-              child: Text('Премиум',
-                  style: TextStyle(color: theme.muted, fontSize: 11)),
+              child: Text(
+                'Премиум',
+                style: TextStyle(color: theme.muted, fontSize: 11),
+              ),
             ),
           ],
         ),
@@ -162,7 +185,9 @@ class SeasonPassScreen extends ConsumerWidget {
               ref.read(seasonPassControllerProvider.notifier).claimFree(tier),
             ),
             onClaimPremium: () => grant(
-              ref.read(seasonPassControllerProvider.notifier).claimPremium(tier),
+              ref
+                  .read(seasonPassControllerProvider.notifier)
+                  .claimPremium(tier),
             ),
           ),
       ],
@@ -198,11 +223,17 @@ class _TierRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Строка с хотя бы одной доступной к получению наградой подсвечивается.
+    final hasClaim =
+        (reached && !freeClaimed) ||
+        (reached && premiumOwned && !premiumClaimed);
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: theme.panel,
+        color: hasClaim
+            ? Color.alphaBlend(theme.p0.withValues(alpha: 0.08), theme.panel)
+            : theme.panel,
         borderRadius: BorderRadius.circular(theme.btnRadius),
         border: Border.all(color: reached ? theme.p0 : theme.line),
       ),
@@ -212,51 +243,100 @@ class _TierRow extends StatelessWidget {
             child: Text(
               '$tier',
               style: TextStyle(
-                color: theme.ink,
+                color: reached ? theme.ink : theme.muted,
                 fontWeight: FontWeight.w800,
                 fontFamily: theme.fontMono,
               ),
             ),
           ),
-          Expanded(flex: 2, child: _cell(theme, free, freeClaimed, reached, onClaimFree, true)),
           Expanded(
             flex: 2,
-            child: _cell(theme, premium, premiumClaimed, reached && premiumOwned,
-                onClaimPremium, premiumOwned),
+            child: _cell(theme, free, freeClaimed, reached, onClaimFree, true),
+          ),
+          Expanded(
+            flex: 2,
+            child: _cell(
+              theme,
+              premium,
+              premiumClaimed,
+              reached && premiumOwned,
+              onClaimPremium,
+              premiumOwned,
+            ),
           ),
         ],
       ),
     );
   }
 
-  /// Ячейка награды трека: текст + статус/кнопка «забрать».
-  Widget _cell(BlockDuelTheme theme, SeasonReward r, bool claimed,
-      bool claimable, VoidCallback onClaim, bool trackAvailable) {
-    final label = [
-      if (r.coins > 0) '${r.coins}🪙',
-      if (r.crystals > 0) '${r.crystals}💎',
-    ].join(' ');
+  /// Ячейка награды трека: награда + статус (получено / забрать / закрыто).
+  Widget _cell(
+    BlockDuelTheme theme,
+    SeasonReward r,
+    bool claimed,
+    bool claimable,
+    VoidCallback onClaim,
+    bool trackAvailable,
+  ) {
     if (claimed) {
-      return Row(children: [
-        Icon(Icons.check, size: 14, color: theme.good),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(label,
-              style: TextStyle(color: theme.muted, fontSize: 11)),
-        ),
-      ]);
+      return Row(
+        children: [
+          Icon(Icons.check_circle, size: 16, color: theme.good),
+          const SizedBox(width: 4),
+          Flexible(
+            child: RewardLabel(
+              theme: theme,
+              coins: r.coins,
+              crystals: r.crystals,
+              color: theme.muted,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      );
     }
     if (!trackAvailable) {
-      return Text(label, style: TextStyle(color: theme.muted, fontSize: 11));
+      return Row(
+        children: [
+          Icon(Icons.lock_outline, size: 14, color: theme.muted),
+          const SizedBox(width: 4),
+          Flexible(
+            child: RewardLabel(
+              theme: theme,
+              coins: r.coins,
+              crystals: r.crystals,
+              color: theme.muted,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      );
     }
-    return InkWell(
-      onTap: claimable ? onClaim : null,
-      child: Text(
-        claimable ? '$label ▸' : label,
-        style: TextStyle(
-          color: claimable ? theme.p0 : theme.muted,
-          fontSize: 11,
-          fontWeight: claimable ? FontWeight.w700 : FontWeight.w400,
+    return Semantics(
+      button: claimable,
+      label: claimable ? 'Забрать награду уровня $tier' : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: claimable ? onClaim : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Flexible(
+                child: RewardLabel(
+                  theme: theme,
+                  coins: r.coins,
+                  crystals: r.crystals,
+                  color: claimable ? theme.p0 : theme.muted,
+                  fontSize: 11,
+                ),
+              ),
+              if (claimable) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.redeem, size: 14, color: theme.p0),
+              ],
+            ],
+          ),
         ),
       ),
     );

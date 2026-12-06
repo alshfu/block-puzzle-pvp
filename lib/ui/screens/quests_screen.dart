@@ -19,6 +19,7 @@ import '../../quests/quest.dart';
 import '../../quests/quests_controller.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
+import '../widgets/reward_label.dart';
 
 /// Экран квестов с тремя вкладками.
 class QuestsScreen extends ConsumerWidget {
@@ -56,7 +57,7 @@ class QuestsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '🎯 Квесты',
+                              'Квесты',
                               style: TextStyle(
                                 color: tokens.ink,
                                 fontSize: 20,
@@ -71,6 +72,12 @@ class QuestsScreen extends ConsumerWidget {
                         labelColor: tokens.p0,
                         unselectedLabelColor: tokens.muted,
                         indicatorColor: tokens.p0,
+                        dividerColor: tokens.line,
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        labelStyle: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
                         tabs: const [
                           Tab(text: 'День'),
                           Tab(text: 'Неделя'),
@@ -232,8 +239,17 @@ class _QuestCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(icon, style: const TextStyle(fontSize: 22)),
-              const SizedBox(width: 10),
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tokens.ink.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(tokens.btnRadius),
+                ),
+                child: Text(icon, style: const TextStyle(fontSize: 20)),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   title,
@@ -253,20 +269,29 @@ class _QuestCard extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: ratio,
-                    minHeight: 8,
-                    backgroundColor: tokens.line,
-                    valueColor: AlwaysStoppedAnimation(
-                      done ? tokens.good : tokens.p0,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: ratio),
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 8,
+                      backgroundColor: tokens.line,
+                      valueColor: AlwaysStoppedAnimation(
+                        done ? tokens.good : tokens.p0,
+                      ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               Text(
-                '$progress/$target',
-                style: TextStyle(color: tokens.muted, fontSize: 12),
+                '${progress.clamp(0, target)}/$target',
+                style: TextStyle(
+                  color: tokens.muted,
+                  fontSize: 12,
+                  fontFamily: tokens.fontMono,
+                ),
               ),
             ],
           ),
@@ -275,22 +300,31 @@ class _QuestCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: claimed
-                  ? Text(
-                      '✓ Награда получена',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: tokens.good,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.check_circle, size: 18, color: tokens.good),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Награда получена',
+                          style: TextStyle(
+                            color: tokens.good,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     )
-                  : FilledButton(
+                  : FilledButton.icon(
                       onPressed: onClaim,
+                      icon: const Icon(Icons.redeem, size: 18),
                       style: FilledButton.styleFrom(
                         backgroundColor: tokens.p0,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        foregroundColor: tokens.kind == Brightness.dark
+                            ? tokens.bg
+                            : Colors.white,
                       ),
-                      child: const Text('Забрать награду'),
+                      label: const Text('Забрать награду'),
                     ),
             ),
           ],
@@ -313,16 +347,6 @@ class _RewardChip extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('🪙 $coins', style: TextStyle(color: tokens.ink, fontSize: 13)),
-        if (crystals > 0) ...[
-          const SizedBox(width: 8),
-          Text('💎 $crystals', style: TextStyle(color: tokens.ink, fontSize: 13)),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      RewardLabel(theme: tokens, coins: coins, crystals: crystals);
 }
