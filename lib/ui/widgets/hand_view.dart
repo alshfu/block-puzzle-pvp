@@ -112,25 +112,63 @@ class _HandSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: interactive ? 1 : 0.5,
-      child: Material(
-        color: theme.panel,
-        borderRadius: BorderRadius.circular(theme.cardRadius),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(theme.cardRadius),
-          onTap: interactive ? onTap : null,
-          child: Container(
-            width: 84,
-            height: 84,
+    final radius = BorderRadius.circular(theme.cardRadius);
+    return Semantics(
+      button: true,
+      enabled: interactive,
+      selected: selected,
+      label: selected ? 'Фигура выбрана, тап — повернуть' : 'Фигура',
+      child: Opacity(
+        opacity: interactive ? 1 : 0.55,
+        // Выбор читается тремя сигналами сразу (рамка, подкраска, подъём) —
+        // не только цветом, что важно для доступности и тем со слабым контрастом.
+        child: AnimatedScale(
+          scale: selected ? 1.06 : 1,
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(theme.cardRadius),
-              border: Border.all(
-                color: selected ? accent : theme.line,
-                width: selected ? 2.5 : 1,
+              borderRadius: radius,
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.35),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Material(
+              color: selected
+                  ? Color.alphaBlend(
+                      accent.withValues(alpha: 0.12),
+                      theme.panel,
+                    )
+                  : theme.panel,
+              borderRadius: radius,
+              child: InkWell(
+                borderRadius: radius,
+                mouseCursor: interactive
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                onTap: interactive ? onTap : null,
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: selected ? accent : theme.line,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Center(child: child),
+                ),
               ),
             ),
-            child: Center(child: child),
           ),
         ),
       ),

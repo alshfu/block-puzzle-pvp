@@ -40,34 +40,50 @@ class TurnTimer extends StatelessWidget {
     final low = state.turnRemaining <= _alarmThreshold;
     final color = low ? theme.bad : theme.playerColor(state.current);
 
-    return Row(
-      children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(theme.btnRadius),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 8,
-              backgroundColor: theme.panel2,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
+    // Полоса плавно догоняет значение (тик ViewModel — дискретный), а при
+    // нехватке времени рядом с числом появляется иконка: тревога не держится
+    // только на смене цвета.
+    return Semantics(
+      label: 'Время на ход',
+      value: '${state.turnRemaining.clamp(0, 999).toStringAsFixed(0)} секунд',
+      child: Row(
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(theme.btnRadius),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: ratio),
+                duration: const Duration(milliseconds: 150),
+                builder: (context, v, _) => LinearProgressIndicator(
+                  value: v,
+                  minHeight: 8,
+                  backgroundColor: theme.panel2,
+                  valueColor: AlwaysStoppedAnimation<Color>(color),
+                ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        SizedBox(
-          width: 42,
-          child: Text(
-            state.turnRemaining.clamp(0, 999).toStringAsFixed(1),
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: color,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              fontFamily: theme.fontMono,
+          const SizedBox(width: 10),
+          if (low) ...[
+            Icon(Icons.timer_outlined, size: 16, color: color),
+            const SizedBox(width: 4),
+          ],
+          SizedBox(
+            width: 48,
+            child: Text(
+              '${state.turnRemaining.clamp(0, 999).toStringAsFixed(1)} с',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: color,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                fontFamily: theme.fontMono,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
