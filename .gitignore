@@ -73,3 +73,21 @@ __pycache__/
 
 # Скачанный сток-набор изображений (EPS/JPG + лицензия) — не часть проекта
 /realistic-notebook-isolated-white-background/
+
+# --- backup baseline ---
+node_modules/
+build/
+dist/
+.venv/
+venv/
+.gradle/
+.pio/
+target/
+Pods/
+DerivedData/
+.next/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
