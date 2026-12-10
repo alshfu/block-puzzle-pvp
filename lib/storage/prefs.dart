@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// `overrideWithValue(prefs)` после `SharedPreferences.getInstance()`.
 final sharedPreferencesProvider = Provider<SharedPreferences>(
   (ref) => throw UnimplementedError(
-    'sharedPreferencesProvider должен быть переопределён в main()',
+    'sharedPreferencesProvider должен быть переопределён в main()', // l10n-ignore
   ),
 );
 

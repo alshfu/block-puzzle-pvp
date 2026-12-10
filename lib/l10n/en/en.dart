@@ -17,6 +17,7 @@ import 'modes.dart';
 import 'online_ui.dart';
 import 'profile_stats.dart';
 import 'quests_daily.dart';
+import 'settings_misc.dart';
 import 'shop.dart';
 import 'themes.dart';
 import 'tutorial_progression.dart';
@@ -41,4 +42,5 @@ const List<Map<String, String>> enParts = [
   enQuestsDaily,
   enShop,
   enTutorialProgression,
+  enSettingsMisc,
 ];

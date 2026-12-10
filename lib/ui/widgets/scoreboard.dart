@@ -88,7 +88,9 @@ class _PlayerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = state.players[player];
-    final label = name ?? p.name;
+    // Имена «Ты»/«Бот»/«Игрок 1» и ник по умолчанию создаются на русском и
+    // переводятся здесь; свои ники в словаре не значатся и идут как есть.
+    final label = name ?? tr(p.name);
     final active = !state.gameOver && state.current == player;
     final color = theme.playerColor(player);
     return AnimatedContainer(
