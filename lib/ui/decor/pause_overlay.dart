@@ -12,6 +12,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 
 /// Оверлей паузы с тремя действиями.
@@ -65,7 +66,7 @@ class PauseOverlay extends StatelessWidget {
                 Icon(Icons.pause_circle_outline, size: 40, color: theme.p0),
                 const SizedBox(height: 8),
                 Text(
-                  'Пауза',
+                  tr('Пауза'),
                   style: TextStyle(
                     color: theme.ink,
                     fontSize: 22,
@@ -77,7 +78,7 @@ class PauseOverlay extends StatelessWidget {
                 _PauseButton(
                   theme: theme,
                   icon: Icons.play_arrow_rounded,
-                  label: 'Продолжить',
+                  label: tr('Продолжить'),
                   primary: true,
                   onTap: onResume,
                 ),
@@ -85,7 +86,7 @@ class PauseOverlay extends StatelessWidget {
                 _PauseButton(
                   theme: theme,
                   icon: Icons.refresh,
-                  label: 'Новая игра',
+                  label: tr('Новая игра'),
                   primary: false,
                   onTap: onRestart,
                 ),
@@ -93,7 +94,7 @@ class PauseOverlay extends StatelessWidget {
                 _PauseButton(
                   theme: theme,
                   icon: Icons.arrow_back,
-                  label: 'В меню',
+                  label: tr('В меню'),
                   primary: false,
                   onTap: onExit,
                 ),

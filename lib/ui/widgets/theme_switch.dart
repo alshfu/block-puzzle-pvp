@@ -11,6 +11,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import '../theme/custom_themes_controller.dart';
 import '../theme/theme_controller.dart';
@@ -79,7 +80,7 @@ class _ThemeChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Тема: ${theme.label}',
+      label: tr('Тема: {theme}', {'theme': tr(theme.label)}),
       child: InkWell(
         borderRadius: BorderRadius.circular(theme.btnRadius),
         onTap: onTap,
@@ -102,7 +103,7 @@ class _ThemeChip extends StatelessWidget {
               _dot(theme.p1),
               const SizedBox(width: 8),
               Text(
-                theme.label,
+                tr(theme.label),
                 style: TextStyle(
                   color: theme.ink,
                   fontSize: 12,

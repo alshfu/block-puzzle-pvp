@@ -30,6 +30,7 @@ import 'package:go_router/go_router.dart';
 import '../../game/game_notifier.dart';
 import '../../game/game_state.dart';
 import '../../game/match_config.dart';
+import '../../l10n/tr.dart';
 import '../../online/challenge_notifier.dart';
 import '../../online/online_models.dart';
 import '../../showcase/broadcast.dart';
@@ -140,9 +141,9 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
       if (!mounted) return;
       if (status.contains('"type":"error"') || status.contains('error')) {
         setState(() => _streaming = false);
-        _snack('Релей: ошибка эфира. Проверьте ключ и сервер.');
+        _snack(tr('Релей: ошибка эфира. Проверьте ключ и сервер.'));
       } else if (status.contains('live')) {
-        _snack('Вы в эфире на YouTube!');
+        _snack(tr('Вы в эфире на YouTube!'));
       } else if (status.contains('ended')) {
         setState(() => _streaming = false);
       }
@@ -255,11 +256,11 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
         _streaming = false;
         _recording = false;
       });
-      _snack('Эфир завершён.');
+      _snack(tr('Эфир завершён.'));
       return;
     }
     if (!_broadcaster.supported) {
-      _snack('Трансляция доступна только в веб-версии (десктоп-браузер).');
+      _snack(tr('Трансляция доступна только в веб-версии (десктоп-браузер).'));
       return;
     }
     _showLiveDialog();
@@ -280,7 +281,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: tokens.panel,
         title: Text(
-          'Онлайн-эфир на YouTube',
+          tr('Онлайн-эфир на YouTube'),
           style: TextStyle(color: tokens.ink),
         ),
         content: SingleChildScrollView(
@@ -289,9 +290,11 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Ключ трансляции из YouTube Studio — «Трансляции» — «Ключ '
-                'трансляции». Релей (server/stream-relay.ts + ffmpeg) должен быть '
-                'развёрнут на сервере.',
+                tr(
+                  'Ключ трансляции из YouTube Studio — «Трансляции» — «Ключ '
+                  'трансляции». Релей (server/stream-relay.ts + ffmpeg) должен '
+                  'быть развёрнут на сервере.',
+                ),
                 style: TextStyle(
                   color: tokens.muted,
                   fontSize: 12,
@@ -303,7 +306,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                 controller: _keyCtrl,
                 style: TextStyle(color: tokens.ink),
                 decoration: InputDecoration(
-                  labelText: 'Ключ трансляции',
+                  labelText: tr('Ключ трансляции'),
                   labelStyle: TextStyle(color: tokens.muted),
                   hintText: 'xxxx-xxxx-xxxx-xxxx',
                   hintStyle: TextStyle(color: tokens.muted),
@@ -314,7 +317,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                 controller: _relayCtrl,
                 style: TextStyle(color: tokens.ink),
                 decoration: InputDecoration(
-                  labelText: 'Адрес релея (WebSocket)',
+                  labelText: tr('Адрес релея (WebSocket)'),
                   labelStyle: TextStyle(color: tokens.muted),
                 ),
               ),
@@ -327,7 +330,10 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
               context.pop();
               _startRecording();
             },
-            child: Text('Только клип', style: TextStyle(color: tokens.muted)),
+            child: Text(
+              tr('Только клип'),
+              style: TextStyle(color: tokens.muted),
+            ),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: tokens.p0),
@@ -335,7 +341,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
               context.pop();
               _startStreaming();
             },
-            child: const Text('В эфир'),
+            child: Text(tr('В эфир')),
           ),
         ],
       ),
@@ -347,7 +353,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
     final key = _keyCtrl.text.trim();
     final relay = _relayCtrl.text.trim();
     if (key.isEmpty || relay.isEmpty) {
-      _snack('Укажите ключ трансляции и адрес релея.');
+      _snack(tr('Укажите ключ трансляции и адрес релея.'));
       return;
     }
     final ok = await _broadcaster.startStreaming(relay, key);
@@ -355,8 +361,8 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
     setState(() => _streaming = ok);
     _snack(
       ok
-          ? 'Подключение… выберите вкладку с Авто-шоу для захвата.'
-          : 'Не удалось подключиться к релею или получить захват.',
+          ? tr('Подключение… выберите вкладку с Авто-шоу для захвата.')
+          : tr('Не удалось подключиться к релею или получить захват.'),
     );
   }
 
@@ -367,8 +373,8 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
     setState(() => _recording = ok);
     _snack(
       ok
-          ? 'Запись началась — выберите вкладку с Авто-шоу.'
-          : 'Доступ к захвату не получен.',
+          ? tr('Запись началась — выберите вкладку с Авто-шоу.')
+          : tr('Доступ к захвату не получен.'),
     );
   }
 
@@ -496,7 +502,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
               alignment: Alignment.topLeft,
               child: IconButton(
                 onPressed: () => context.go('/'),
-                tooltip: 'В меню',
+                tooltip: tr('В меню'),
                 icon: Icon(Icons.arrow_back, color: tokens.ink),
               ),
             ),

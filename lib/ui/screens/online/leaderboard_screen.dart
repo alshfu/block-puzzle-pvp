@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../l10n/tr.dart';
 import '../../../online/leaderboard_notifier.dart';
 import '../../../online/online_models.dart';
 import '../../../profile/profile_controller.dart';
@@ -34,7 +35,7 @@ class LeaderboardScreen extends ConsumerWidget {
     final inTop = board.entries.any((e) => e.id == myId);
 
     return ScreenScaffold(
-      title: 'Таблица лидеров',
+      title: tr('Таблица лидеров'),
       theme: tokens,
       onBack: () => context.go('/online'),
       children: [
@@ -46,7 +47,7 @@ class LeaderboardScreen extends ConsumerWidget {
           const SizedBox(height: 14),
           Center(
             child: Text(
-              'Загрузка таблицы…',
+              tr('Загрузка таблицы…'),
               style: TextStyle(color: tokens.muted, fontSize: 13),
             ),
           ),
@@ -56,7 +57,7 @@ class LeaderboardScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'Пока никто не сыграл онлайн.\nСтань первым в рейтинге!',
+              tr('Пока никто не сыграл онлайн.\nСтань первым в рейтинге!'),
               textAlign: TextAlign.center,
               style: TextStyle(color: tokens.muted, fontSize: 14, height: 1.4),
             ),
@@ -74,7 +75,7 @@ class LeaderboardScreen extends ConsumerWidget {
             child: Row(
               children: [
                 Text(
-                  'ИГРОК',
+                  tr('ИГРОК'),
                   style: TextStyle(
                     color: tokens.muted,
                     fontSize: 10.5,
@@ -84,7 +85,7 @@ class LeaderboardScreen extends ConsumerWidget {
                 ),
                 const Spacer(),
                 Text(
-                  'ELO · В/П/Н',
+                  tr('ELO · В/П/Н'),
                   style: TextStyle(
                     color: tokens.muted,
                     fontSize: 10.5,
@@ -105,7 +106,7 @@ class LeaderboardScreen extends ConsumerWidget {
           if (!inTop && board.you != null && board.yourRank != null) ...[
             const SizedBox(height: 12),
             Text(
-              'Ваше место',
+              tr('Ваше место'),
               style: TextStyle(color: tokens.muted, fontSize: 12),
             ),
             const SizedBox(height: 6),
@@ -118,7 +119,7 @@ class LeaderboardScreen extends ConsumerWidget {
           ],
           const SizedBox(height: 12),
           Text(
-            'всего игроков: ${board.total}',
+            tr('всего игроков: {total}', {'total': board.total}),
             style: TextStyle(
               color: tokens.muted,
               fontSize: 11,
@@ -158,8 +159,12 @@ class _Row extends StatelessWidget {
     final medal = _medal(rank);
     return Semantics(
       label:
-          'Место $rank, ${entry.nick}, ELO ${entry.elo}'
-          '${me ? ', это вы' : ''}',
+          tr('Место {rank}, {nick}, ELO {elo}', {
+            'rank': rank,
+            'nick': entry.nick,
+            'elo': entry.elo,
+          }) +
+          (me ? tr(', это вы') : ''),
       excludeSemantics: true,
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
@@ -222,7 +227,7 @@ class _Row extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'вы',
+                        tr('вы'),
                         style: TextStyle(
                           color: tokens.p0,
                           fontSize: 10,
@@ -279,7 +284,7 @@ class _OfflineState extends StatelessWidget {
           Icon(Icons.wifi_off_rounded, size: 52, color: tokens.muted),
           const SizedBox(height: 14),
           Text(
-            'Нет соединения с сервером',
+            tr('Нет соединения с сервером'),
             style: TextStyle(
               color: tokens.ink,
               fontSize: 17,
@@ -289,7 +294,7 @@ class _OfflineState extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Проверьте интернет и попробуйте снова.',
+            tr('Проверьте интернет и попробуйте снова.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: tokens.muted, fontSize: 13, height: 1.4),
           ),
@@ -298,7 +303,7 @@ class _OfflineState extends StatelessWidget {
             key: const Key('leaderboard-retry'),
             onPressed: onRetry,
             icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('Повторить'),
+            label: Text(tr('Повторить')),
             style: FilledButton.styleFrom(backgroundColor: tokens.p0),
           ),
         ],
@@ -329,11 +334,11 @@ class _OfflineBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Нет соединения — показаны последние данные',
+              tr('Нет соединения — показаны последние данные'),
               style: TextStyle(color: tokens.ink, fontSize: 12),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('Повторить')),
+          TextButton(onPressed: onRetry, child: Text(tr('Повторить'))),
         ],
       ),
     );

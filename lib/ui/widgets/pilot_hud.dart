@@ -18,6 +18,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 
 /// HUD скрытого пилота (виден только разработчику). Запуск/пауза/стоп + счётчик.
@@ -90,14 +91,14 @@ class PilotHud extends StatelessWidget {
           _MiniIcon(
             theme: theme,
             icon: paused ? Icons.play_arrow : Icons.pause,
-            tooltip: paused ? 'Продолжить' : 'Пауза',
+            tooltip: paused ? tr('Продолжить') : tr('Пауза'),
             onTap: onPause,
           ),
           const SizedBox(width: 4),
           _MiniIcon(
             theme: theme,
             icon: Icons.stop,
-            tooltip: 'Остановить',
+            tooltip: tr('Остановить'),
             onTap: onStop,
           ),
         ],

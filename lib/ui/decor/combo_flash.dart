@@ -15,6 +15,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import 'mascot.dart';
 
@@ -115,9 +116,10 @@ class _ComboFlashState extends State<ComboFlash>
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<BlockDuelTheme>()!;
     final color = _titleColor(t);
+    final message = tr(widget.message);
     final title = widget.themeId == ThemeId.night
-        ? widget.message.toUpperCase()
-        : widget.message;
+        ? message.toUpperCase()
+        : message;
 
     return IgnorePointer(
       child: AnimatedBuilder(
@@ -213,7 +215,7 @@ class _ComboFlashState extends State<ComboFlash>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'комбо ×${widget.combo}',
+                        tr('комбо ×{combo}', {'combo': widget.combo}),
                         style: TextStyle(
                           fontFamily: t.fontMono,
                           fontSize: 13,

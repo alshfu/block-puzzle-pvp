@@ -12,6 +12,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../game/game_state.dart';
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 
 /// Порог «тревожного» цвета таймера (секунды).
@@ -43,9 +44,12 @@ class TurnTimer extends StatelessWidget {
     // Полоса плавно догоняет значение (тик ViewModel — дискретный), а при
     // нехватке времени рядом с числом появляется иконка: тревога не держится
     // только на смене цвета.
+    final wholeSeconds = state.turnRemaining.clamp(0, 999).round();
     return Semantics(
-      label: 'Время на ход',
-      value: '${state.turnRemaining.clamp(0, 999).toStringAsFixed(0)} секунд',
+      label: tr('Время на ход'),
+      value:
+          '$wholeSeconds '
+          '${plural(wholeSeconds, one: 'секунда', few: 'секунды', many: 'секунд')}',
       child: Row(
         children: [
           Expanded(
@@ -71,7 +75,9 @@ class TurnTimer extends StatelessWidget {
           SizedBox(
             width: 48,
             child: Text(
-              '${state.turnRemaining.clamp(0, 999).toStringAsFixed(1)} с',
+              tr('{t} с', {
+                't': state.turnRemaining.clamp(0, 999).toStringAsFixed(1),
+              }),
               textAlign: TextAlign.right,
               style: TextStyle(
                 color: color,

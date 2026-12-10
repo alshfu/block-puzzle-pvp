@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../audio/audio_service.dart';
 import '../../audio/sfx.dart';
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import '../theme/theme_controller.dart';
 
@@ -32,10 +33,10 @@ class FloatingTheme extends ConsumerWidget {
     final nextTokens = blockDuelThemes[next]!;
 
     return Tooltip(
-      message: 'Сменить тему',
+      message: tr('Сменить тему'),
       child: Semantics(
         button: true,
-        label: 'Сменить тему, сейчас: ${tokens.label}',
+        label: tr('Сменить тему, сейчас: {theme}', {'theme': tr(tokens.label)}),
         excludeSemantics: true,
         child: Material(
           color: Colors.transparent,
@@ -79,7 +80,7 @@ class FloatingTheme extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    tokens.label,
+                    tr(tokens.label),
                     style: TextStyle(
                       color: tokens.muted,
                       fontSize: 11,
