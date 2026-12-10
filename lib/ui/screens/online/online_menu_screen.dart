@@ -42,7 +42,8 @@ class OnlineMenuScreen extends ConsumerWidget {
           '/online/game/${next.roomId}',
           extra: OnlineGameArgs(
             opponent: next.opponent,
-            me: me,
+            // Сервер мог заменить id на проверенный — играем под ним.
+            me: next.me ?? me,
             token: next.token,
           ),
         );

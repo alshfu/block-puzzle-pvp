@@ -40,7 +40,7 @@ class ChallengeScreen extends ConsumerWidget {
           '/online/game/${next.roomId}',
           extra: OnlineGameArgs(
             opponent: next.opponent,
-            me: me,
+            me: next.me ?? me,
             token: next.token,
             returnTo: '/challenge',
           ),

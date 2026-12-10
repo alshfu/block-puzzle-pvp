@@ -231,13 +231,18 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
         setState(() => _waiting = waiting);
       case ChallengeNone():
         setState(() => _waiting = 0);
-      case ChallengeMatched(:final roomId, :final opponent, :final token):
+      case ChallengeMatched(
+        :final roomId,
+        :final opponent,
+        :final token,
+        :final me,
+      ):
         _restart?.cancel();
         context.go(
           '/online/game/$roomId',
           extra: OnlineGameArgs(
             opponent: opponent,
-            me: _showcaseHostProfile,
+            me: me ?? _showcaseHostProfile,
             token: token,
             autoPilot: true,
             returnTo: _selfRoute,
