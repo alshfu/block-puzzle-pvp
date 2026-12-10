@@ -20,8 +20,11 @@ import '../../quests/quest.dart';
 import '../../quests/quests_controller.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
+import '../responsive.dart';
+import '../widgets/card_grid.dart';
 import '../widgets/game_glyph.dart';
 import '../widgets/reward_label.dart';
+import '../widgets/scaled_box.dart';
 
 /// Экран квестов с тремя вкладками.
 class QuestsScreen extends ConsumerWidget {
@@ -44,64 +47,77 @@ class QuestsScreen extends ConsumerWidget {
           children: [
             const ThemeBackdrop(),
             SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 16, 0),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              onPressed: () => context.go('/'),
-                              icon: Icon(Icons.arrow_back, color: tokens.ink),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              tr('Квесты'),
-                              style: TextStyle(
-                                color: tokens.ink,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                fontFamily: tokens.fontDisplay,
-                              ),
-                            ),
-                          ],
+              // Десктоп: экран на макетном холсте, увеличен в desktopScale.
+              child: DesktopCanvas(
+                child: Builder(
+                  builder: (context) => Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: contentMaxWidth(
+                          MediaQuery.sizeOf(context).width,
+                          base: 520,
                         ),
                       ),
-                      TabBar(
-                        labelColor: tokens.p0,
-                        unselectedLabelColor: tokens.muted,
-                        indicatorColor: tokens.p0,
-                        dividerColor: tokens.line,
-                        indicatorSize: TabBarIndicatorSize.tab,
-                        labelStyle: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                        tabs: [
-                          Tab(text: tr('День')),
-                          Tab(text: tr('Неделя')),
-                          Tab(text: tr('Сезон')),
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 16, 0),
+                            child: Row(
+                              children: [
+                                IconButton(
+                                  onPressed: () => context.go('/'),
+                                  icon: Icon(
+                                    Icons.arrow_back,
+                                    color: tokens.ink,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  tr('Квесты'),
+                                  style: TextStyle(
+                                    color: tokens.ink,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    fontFamily: tokens.fontDisplay,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TabBar(
+                            labelColor: tokens.p0,
+                            unselectedLabelColor: tokens.muted,
+                            indicatorColor: tokens.p0,
+                            dividerColor: tokens.line,
+                            indicatorSize: TabBarIndicatorSize.tab,
+                            labelStyle: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                            tabs: [
+                              Tab(text: tr('День')),
+                              Tab(text: tr('Неделя')),
+                              Tab(text: tr('Сезон')),
+                            ],
+                          ),
+                          Expanded(
+                            child: TabBarView(
+                              children: [
+                                _DailyTab(tokens: tokens),
+                                _PeriodTab(
+                                  tokens: tokens,
+                                  period: QuestPeriod.weekly,
+                                ),
+                                _PeriodTab(
+                                  tokens: tokens,
+                                  period: QuestPeriod.seasonal,
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-                      Expanded(
-                        child: TabBarView(
-                          children: [
-                            _DailyTab(tokens: tokens),
-                            _PeriodTab(
-                              tokens: tokens,
-                              period: QuestPeriod.weekly,
-                            ),
-                            _PeriodTab(
-                              tokens: tokens,
-                              period: QuestPeriod.seasonal,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -127,19 +143,28 @@ class _DailyTab extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         _Hint(tokens: tokens, text: tr('Обновляются каждый день в 00:00.')),
-        for (final id in state.questIds)
-          if (daily.questById(id) case final q?)
-            _QuestCard(
-              tokens: tokens,
-              icon: q.icon,
-              title: tr(q.title),
-              progress: state.progress[id] ?? 0,
-              target: q.target,
-              coins: q.reward,
-              crystals: 0,
-              claimed: state.claimed.contains(id),
-              onClaim: () => ctrl.claim(id),
-            ),
+        ...cardRows(
+          [
+            for (final id in state.questIds)
+              if (daily.questById(id) case final q?)
+                _QuestCard(
+                  tokens: tokens,
+                  icon: q.icon,
+                  title: tr(q.title),
+                  progress: state.progress[id] ?? 0,
+                  target: q.target,
+                  coins: q.reward,
+                  crystals: 0,
+                  claimed: state.claimed.contains(id),
+                  onClaim: () => ctrl.claim(id),
+                ),
+          ],
+          columns: contentGridColumns(
+            MediaQuery.sizeOf(context).width,
+            base: 520,
+            hPadding: 32,
+          ),
+        ),
       ],
     );
   }
@@ -163,19 +188,28 @@ class _PeriodTab extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         _Hint(tokens: tokens, text: hint),
-        for (final id in state.questIds)
-          if (questById(id) case final q?)
-            _QuestCard(
-              tokens: tokens,
-              icon: q.icon,
-              title: tr(q.title),
-              progress: state.progress[id] ?? 0,
-              target: q.target,
-              coins: q.rewardCoins,
-              crystals: q.rewardCrystals,
-              claimed: state.claimed.contains(id),
-              onClaim: () => ctrl.claim(period, id),
-            ),
+        ...cardRows(
+          [
+            for (final id in state.questIds)
+              if (questById(id) case final q?)
+                _QuestCard(
+                  tokens: tokens,
+                  icon: q.icon,
+                  title: tr(q.title),
+                  progress: state.progress[id] ?? 0,
+                  target: q.target,
+                  coins: q.rewardCoins,
+                  crystals: q.rewardCrystals,
+                  claimed: state.claimed.contains(id),
+                  onClaim: () => ctrl.claim(period, id),
+                ),
+          ],
+          columns: contentGridColumns(
+            MediaQuery.sizeOf(context).width,
+            base: 520,
+            hPadding: 32,
+          ),
+        ),
       ],
     );
   }

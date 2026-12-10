@@ -70,6 +70,7 @@ import '../game/confetti_overlay.dart';
 import '../input/game_input.dart';
 import '../input/key_hints.dart';
 import '../input/piece_mouse_shortcuts.dart';
+import '../responsive.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/board_view.dart';
 import '../widgets/game_glyph.dart';
@@ -77,6 +78,7 @@ import '../widgets/hand_view.dart';
 import '../widgets/mini_piece.dart';
 import '../widgets/pilot_hud.dart';
 import '../widgets/powerups_panel.dart';
+import '../widgets/scaled_box.dart';
 import '../widgets/scoreboard.dart';
 import '../widgets/turn_timer.dart';
 
@@ -578,9 +580,16 @@ class _GameScreenState extends ConsumerState<GameScreen>
                     ];
 
                     if (wide) {
+                      // Большое окно (десктоп/Steam): поле растёт до ~80 % высоты
+                      // окна, панель справа — тем же коэффициентом desktopScale.
+                      final window = MediaQuery.sizeOf(context);
+                      final scale = desktopScale(window);
+                      final boardCap = wideBoardSide(window);
                       return Center(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 940),
+                          constraints: BoxConstraints(
+                            maxWidth: boardCap + (330 + 20) * scale + 32,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                             child: Row(
@@ -588,17 +597,18 @@ class _GameScreenState extends ConsumerState<GameScreen>
                               children: [
                                 Flexible(
                                   child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 520,
-                                      maxHeight: 520,
+                                    constraints: BoxConstraints(
+                                      maxWidth: boardCap,
+                                      maxHeight: boardCap,
                                     ),
                                     child: board,
                                   ),
                                 ),
-                                const SizedBox(width: 20),
-                                SizedBox(
-                                  width: 330,
-                                  child: SingleChildScrollView(
+                                SizedBox(width: 20 * scale),
+                                SingleChildScrollView(
+                                  child: ScaledBox(
+                                    width: 330,
+                                    scale: scale,
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [

@@ -10,6 +10,8 @@
 /// Соответствие ROADMAP: § 5.4 (Co-op Blocks UI, hot-seat).
 library;
 
+import 'dart:math' as math;
+
 import 'package:block_duel/core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,10 +24,12 @@ import '../decor/cell_fx.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
+import '../responsive.dart';
 import '../widgets/coop_board_view.dart';
 import '../widgets/hand_view.dart';
 import '../widgets/icon_title.dart';
 import '../widgets/piece_controls.dart';
+import '../widgets/scaled_box.dart';
 
 /// Доступен ли поворот выбранной фигуры (у неё > 1 уникальной ориентации).
 bool _canRotate(CoopState s) {
@@ -151,7 +155,14 @@ class _CoopScreenState extends ConsumerState<CoopScreen> {
                 final wide = constraints.maxWidth >= _coopSideBySideWidth;
                 return Center(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: wide ? 980 : 460),
+                    constraints: BoxConstraints(
+                      // Большое окно: панель — в desktopScale, а ширина
+                      // пары «поле + панель» идёт от высоты окна (поле 10×20
+                      // вдвое уже своей высоты), чтобы они стояли рядом.
+                      maxWidth: wide
+                          ? _wideWidth(MediaQuery.sizeOf(context))
+                          : 460,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       child: wide
@@ -189,6 +200,14 @@ class _CoopScreenState extends ConsumerState<CoopScreen> {
       ),
     );
   }
+}
+
+/// Ширина боковой раскладки для окна [window]: поле (≈ половина высоты окна)
+/// + панель 300 и зазоры в масштабе `desktopScale` + поля; не шире прежних 980
+/// в том же масштабе.
+double _wideWidth(Size window) {
+  final scale = desktopScale(window);
+  return math.min(980 * scale, window.height * 0.5 + 360 * scale + 32);
 }
 
 /// Шапка: назад, заголовок, новая партия.
@@ -291,19 +310,25 @@ class _WideLayout extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: Center(child: board)),
-              const SizedBox(width: 20),
-              SizedBox(
-                width: 300,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _Scoreboard(tokens: tokens, state: state),
-                    if (controls != null) ...[
-                      const SizedBox(height: 28),
-                      controls!,
-                    ],
-                  ],
-                ),
+              SizedBox(width: 20 * desktopScale(MediaQuery.sizeOf(context))),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ScaledBox(
+                    width: 300,
+                    scale: desktopScale(MediaQuery.sizeOf(context)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _Scoreboard(tokens: tokens, state: state),
+                        if (controls != null) ...[
+                          const SizedBox(height: 28),
+                          controls!,
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

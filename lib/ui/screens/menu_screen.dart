@@ -7,6 +7,11 @@
 ///   держит сам, тему читает из [ThemeController], навигацию делегирует
 ///   go_router. Бизнес-логики игры здесь нет.
 ///
+///   Широкое окно (≥ 900): две половины — бренд слева, режимы справа. На
+///   десктопе (≥ 1280×800) вся раскладка собирается на макетном холсте и
+///   увеличивается целиком коэффициентом `desktopScale`, а карточки режимов
+///   идут в две колонки — список виден без прокрутки на 1920×1080.
+///
 /// Соответствие TS: `screens/MenuScreen.tsx`. Профиль/монеты пока статичны —
 /// их ViewModel появится в Фазе 4.
 library;
@@ -33,11 +38,17 @@ import '../design_tokens.dart';
 import '../icons/game_icons.dart';
 import '../responsive.dart';
 import '../widgets/avatar_view.dart';
+import '../widgets/card_grid.dart';
 import '../widgets/logo.dart';
 import '../widgets/mini_piece.dart';
+import '../widgets/scaled_box.dart';
 
 /// Ширина окна, с которой главное меню переходит на двухколоночную раскладку.
 const double _wideMenuWidth = 900;
+
+/// Минимальная высота макетного холста широкого меню при увеличении: столько
+/// нужно двухколоночному списку режимов вместе с шапкой и кнопкой выхода.
+const double _wideMenuCanvasHeight = 860;
 
 /// Режимы игры (как TS `GameMode`).
 enum GameMode {
@@ -317,112 +328,129 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     BlockDuelTheme tokens,
     SavedGame? saved,
   ) {
+    // Большое окно (десктоп/Steam): вся раскладка собирается на «макетном»
+    // холсте и увеличивается целиком — заголовок, шапка и список растут
+    // вместе. Холст не ниже [_wideMenuCanvasHeight]: на 1920×1080 список
+    // режимов и кнопка выхода помещаются без прокрутки (масштаб 1.26).
     return Scaffold(
       backgroundColor: tokens.bg,
       body: Stack(
         children: [
           const ThemeBackdrop(hero: true),
           SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1080),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 16, 32, 16),
-                  child: Column(
-                    children: [
-                      const _TopBar(),
-                      Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            // Левая колонка: бренд, слоган, декор, «продолжить».
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Logo(),
-                                  const SizedBox(height: 14),
-                                  Text(
-                                    tr(
-                                      'дуэль на поле 9×9 · ставь, очищай, побеждай',
-                                    ),
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: tokens.muted,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 24),
-                                  const _MiniDeco(),
-                                  if (saved != null) ...[
-                                    const SizedBox(height: 32),
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 380,
-                                      ),
-                                      child: _ResumeCard(
-                                        tokens: tokens,
-                                        saved: saved,
-                                        onResume: () => context.go(
-                                          '/game/${saved.mode.name}'
-                                          '?resume=1&seed=${saved.seed}',
-                                        ),
-                                        onDiscard: () {
-                                          ref
-                                              .read(savedGameStoreProvider)
-                                              .clear();
-                                          setState(() {});
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 40),
-                            // Правая колонка: быстрые переходы + все режимы.
-                            SizedBox(
-                              width: 460,
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
-                                ),
-                                child: Column(
-                                  children: [
-                                    const _QuickLinks(),
-                                    const SizedBox(height: 14),
-                                    _Actions(
-                                      tokens: tokens,
-                                      modeOpen: true,
-                                      showBack: false,
-                                      onOpenModes: () {},
-                                      onBack: () {},
-                                      onStart: _start,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const _QuitButton(),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _onVersionTap,
-                        child: Text(
-                          'BlockDuel · v2.0'
-                          '${ref.watch(isDeveloperProvider) ? ' · dev' : ''}',
-                          style: TextStyle(color: tokens.muted, fontSize: 11),
-                        ),
-                      ),
-                    ],
-                  ),
+            child: DesktopCanvas(
+              minCanvasHeight: _wideMenuCanvasHeight,
+              child: Builder(
+                builder: (context) => _wideContent(
+                  context,
+                  tokens,
+                  saved,
+                  // Режимы в две колонки, когда холст достаточно широк: список
+                  // помещается без прокрутки (1280×800, 1920×1080 и больше).
+                  MediaQuery.sizeOf(context).width >= bpWideContent,
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Содержимое двухколоночной раскладки на макетном холсте: слева бренд,
+  /// справа быстрые переходы и режимы (в одну или две колонки карточек).
+  Widget _wideContent(
+    BuildContext context,
+    BlockDuelTheme tokens,
+    SavedGame? saved,
+    bool twoColumns,
+  ) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: twoColumns ? 1280 : 1080),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 16, 32, 16),
+          child: Column(
+            children: [
+              const _TopBar(),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Левая колонка: бренд, слоган, декор, «продолжить».
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Logo(),
+                          const SizedBox(height: 14),
+                          Text(
+                            tr('дуэль на поле 9×9 · ставь, очищай, побеждай'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: tokens.muted, fontSize: 15),
+                          ),
+                          const SizedBox(height: 24),
+                          const _MiniDeco(),
+                          if (saved != null) ...[
+                            const SizedBox(height: 32),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 380),
+                              child: _ResumeCard(
+                                tokens: tokens,
+                                saved: saved,
+                                onResume: () => context.go(
+                                  '/game/${saved.mode.name}'
+                                  '?resume=1&seed=${saved.seed}',
+                                ),
+                                onDiscard: () {
+                                  ref.read(savedGameStoreProvider).clear();
+                                  setState(() {});
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 40),
+                    // Правая колонка: быстрые переходы + все режимы.
+                    SizedBox(
+                      width: twoColumns ? 700 : 460,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          children: [
+                            const _QuickLinks(),
+                            const SizedBox(height: 14),
+                            _Actions(
+                              tokens: tokens,
+                              modeOpen: true,
+                              showBack: false,
+                              columns: twoColumns ? 2 : 1,
+                              onOpenModes: () {},
+                              onBack: () {},
+                              onStart: _start,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const _QuitButton(),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _onVersionTap,
+                child: Text(
+                  'BlockDuel · v2.0'
+                  '${ref.watch(isDeveloperProvider) ? ' · dev' : ''}',
+                  style: TextStyle(color: tokens.muted, fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -537,6 +565,9 @@ class _Actions extends StatelessWidget {
   /// режимов всегда открыт, возвращаться некуда).
   final bool showBack;
 
+  /// Число колонок карточек режимов (2 — на широком десктопном окне).
+  final int columns;
+
   const _Actions({
     required this.tokens,
     required this.modeOpen,
@@ -544,6 +575,7 @@ class _Actions extends StatelessWidget {
     required this.onBack,
     required this.onStart,
     this.showBack = true,
+    this.columns = 1,
   });
 
   @override
@@ -596,17 +628,19 @@ class _Actions extends StatelessWidget {
       children: [
         for (final (title, modes) in groups) ...[
           _SectionLabel(tokens: tokens, text: tr(title)),
-          for (final (mode, name, sub) in modes)
-            // «Авто-шоу» — инструмент эфира, в Steam-сборке скрыт.
-            if (mode != GameMode.showcase || showsShowcaseMode)
-              _ModeButton(
-                tokens: tokens,
-                icon: modeIcon(mode.name),
-                title: tr(name),
-                sub: tr(sub),
-                primary: mode == GameMode.bot,
-                onTap: () => onStart(mode),
-              ),
+          ...cardRows(columns: columns, stretchLast: true, [
+            for (final (mode, name, sub) in modes)
+              // «Авто-шоу» — инструмент эфира, в Steam-сборке скрыт.
+              if (mode != GameMode.showcase || showsShowcaseMode)
+                _ModeButton(
+                  tokens: tokens,
+                  icon: modeIcon(mode.name),
+                  title: tr(name),
+                  sub: tr(sub),
+                  primary: mode == GameMode.bot,
+                  onTap: () => onStart(mode),
+                ),
+          ]),
         ],
         if (showBack)
           TextButton.icon(

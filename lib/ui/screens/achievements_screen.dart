@@ -17,6 +17,8 @@ import '../../achievements/achievements_controller.dart';
 import '../../achievements/definitions.dart';
 import '../../l10n/tr.dart';
 import '../design_tokens.dart';
+import '../responsive.dart';
+import '../widgets/card_grid.dart';
 import '../widgets/game_glyph.dart';
 import '../widgets/screen_scaffold.dart';
 
@@ -39,6 +41,10 @@ class AchievementsScreen extends ConsumerWidget {
     final theme = Theme.of(context).extension<BlockDuelTheme>()!;
     final progress = ref.watch(achievementsControllerProvider);
     final unlockedCount = progress.values.where((p) => p.unlocked).length;
+    final columns = contentGridColumns(
+      // Экран собирается на макетном холсте (см. ScreenScaffold).
+      desktopCanvasSize(MediaQuery.sizeOf(context)).width,
+    );
 
     return ScreenScaffold(
       title: tr('Достижения · {done}/{total}', {
@@ -55,7 +61,7 @@ class AchievementsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         for (final category in AchievementCategory.values)
-          ..._categorySection(theme, category, progress),
+          ..._categorySection(theme, category, progress, columns),
       ],
     );
   }
@@ -64,6 +70,7 @@ class AchievementsScreen extends ConsumerWidget {
     BlockDuelTheme theme,
     AchievementCategory category,
     Map<String, AchProgress> progress,
+    int columns,
   ) {
     final defs = achievementDefinitions
         .where((a) => a.category == category)
@@ -96,12 +103,15 @@ class AchievementsScreen extends ConsumerWidget {
           ],
         ),
       ),
-      for (final a in defs)
-        _AchievementTile(
-          theme: theme,
-          def: a,
-          progress: progress[a.id] ?? const AchProgress(),
-        ),
+      // Широкое окно — плитки в несколько колонок (телефон: одна, как было).
+      ...cardRows([
+        for (final a in defs)
+          _AchievementTile(
+            theme: theme,
+            def: a,
+            progress: progress[a.id] ?? const AchProgress(),
+          ),
+      ], columns: columns),
     ];
   }
 }

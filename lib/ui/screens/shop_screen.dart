@@ -23,6 +23,8 @@ import '../../shop/skins.dart';
 import '../../shop/skins_controller.dart';
 import '../design_tokens.dart';
 import '../icons/game_icons.dart';
+import '../responsive.dart';
+import '../widgets/card_grid.dart';
 import '../widgets/game_glyph.dart';
 import '../widgets/screen_scaffold.dart';
 
@@ -38,6 +40,12 @@ class ShopScreen extends ConsumerStatefulWidget {
 class _ShopScreenState extends ConsumerState<ShopScreen> {
   /// Активная вкладка: 0 — power-ups, 1 — скины, 2 — кристаллы.
   int _tab = 0;
+
+  /// Число колонок карточек товара: 1 на телефоне, больше на широком окне.
+  int get _columns => contentGridColumns(
+    // Экран собирается на макетном холсте (см. ScreenScaffold).
+    desktopCanvasSize(MediaQuery.sizeOf(context)).width,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +125,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   List<Widget> _powerupsList(BlockDuelTheme t) {
     final inv = ref.watch(inventoryControllerProvider);
     final profile = ref.watch(profileControllerProvider);
-    return [
+    return cardRows(columns: _columns, [
       for (final p in powerupDefs)
         _ShopCard(
           theme: t,
@@ -134,14 +142,14 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                 ref.read(inventoryControllerProvider.notifier).buy(p.id),
           ),
         ),
-    ];
+    ]);
   }
 
   List<Widget> _skinsList(BlockDuelTheme t) {
     final skins = ref.watch(skinsControllerProvider);
     final profile = ref.watch(profileControllerProvider);
     final notifier = ref.read(skinsControllerProvider.notifier);
-    return [
+    return cardRows(columns: _columns, [
       for (final s in skinDefs)
         _ShopCard(
           theme: t,
@@ -151,7 +159,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           description: tr(s.description),
           action: _skinAction(t, s, skins, profile.coins, notifier),
         ),
-    ];
+    ]);
   }
 
   /// Вкладка «Кристаллы» (§ 10.1): пакеты IAP. Реальная оплата (стор + серверная
@@ -166,27 +174,29 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         style: TextStyle(color: t.muted, fontSize: 12),
       ),
       const SizedBox(height: 8),
-      for (final pack in crystalPacks)
-        _ShopCard(
-          theme: t,
-          leading: Icon(Icons.diamond_outlined, size: 28, color: t.p1),
-          ownedLabel: pack.bestValue ? tr('выгодно') : null,
-          title:
-              '${pack.total} ${_crystalsWord(pack.total)}'
-              '${pack.bonusCrystals > 0 ? '  +${pack.bonusPercent}%' : ''}',
-          description: pack.bonusCrystals > 0
-              ? tr('{base} + {bonus} бонус', {
-                  'base': pack.baseCrystals,
-                  'bonus': pack.bonusCrystals,
-                })
-              : tr('базовый пакет'),
-          action: _BuyButton(
+      ...cardRows(columns: _columns, [
+        for (final pack in crystalPacks)
+          _ShopCard(
             theme: t,
-            label: pack.priceLabel,
-            enabled: purchases.available,
-            onTap: () => _buyCrystals(pack.id),
+            leading: Icon(Icons.diamond_outlined, size: 28, color: t.p1),
+            ownedLabel: pack.bestValue ? tr('выгодно') : null,
+            title:
+                '${pack.total} ${_crystalsWord(pack.total)}'
+                '${pack.bonusCrystals > 0 ? '  +${pack.bonusPercent}%' : ''}',
+            description: pack.bonusCrystals > 0
+                ? tr('{base} + {bonus} бонус', {
+                    'base': pack.baseCrystals,
+                    'bonus': pack.bonusCrystals,
+                  })
+                : tr('базовый пакет'),
+            action: _BuyButton(
+              theme: t,
+              label: pack.priceLabel,
+              enabled: purchases.available,
+              onTap: () => _buyCrystals(pack.id),
+            ),
           ),
-        ),
+      ]),
     ];
   }
 

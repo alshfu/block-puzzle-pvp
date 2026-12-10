@@ -22,6 +22,7 @@ import '../../tutorial/tutorial_steps.dart';
 import '../design_tokens.dart';
 import '../widgets/board_view.dart';
 import '../widgets/hand_view.dart';
+import '../widgets/scaled_box.dart';
 
 /// Экран обучения.
 class TutorialScreen extends ConsumerWidget {
@@ -51,151 +52,165 @@ class TutorialScreen extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: theme.bg,
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Шапка: назад + бейдж шага.
-                    Row(
-                      children: [
-                        _BackButton(theme: theme, onTap: () => context.go('/')),
-                        const SizedBox(width: 10),
-                        Text(
-                          tr('Обучение · {step} / {total}', {
-                            'step': st.stepIdx + 1,
-                            'total': tutorialSteps.length,
-                          }),
-                          style: TextStyle(
-                            color: theme.muted,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    // Прогресс-бар.
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween<double>(end: st.progress.clamp(0.0, 1.0)),
-                        duration: const Duration(milliseconds: 400),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, v, _) => LinearProgressIndicator(
-                          value: v,
-                          minHeight: 8,
-                          backgroundColor: theme.panel,
-                          valueColor: AlwaysStoppedAnimation(theme.p0),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    // Карточка шага.
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: theme.panel,
-                        borderRadius: BorderRadius.circular(theme.cardRadius),
-                        border: Border.all(color: theme.line),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+          // Десктоп: экран на макетном холсте, увеличен в desktopScale.
+          child: DesktopCanvas(
+            // Холст не ниже 880: шаг обучения целиком виден на 1920×1080.
+            minCanvasHeight: 880,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Шапка: назад + бейдж шага.
+                      Row(
                         children: [
-                          Text(
-                            tr(step.title),
-                            style: TextStyle(
-                              color: theme.ink,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              fontFamily: theme.fontDisplay,
-                            ),
+                          _BackButton(
+                            theme: theme,
+                            onTap: () => context.go('/'),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(width: 10),
                           Text(
-                            tr(step.description),
+                            tr('Обучение · {step} / {total}', {
+                              'step': st.stepIdx + 1,
+                              'total': tutorialSteps.length,
+                            }),
                             style: TextStyle(
                               color: theme.muted,
-                              fontSize: 13,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    BoardView(
-                      state: st.game,
-                      theme: theme,
-                      onPlace: vm.placeAt,
-                      skin: skin,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (st.doneStep) ...[
-                          Icon(Icons.check_circle, size: 16, color: theme.good),
-                          const SizedBox(width: 6),
-                        ],
-                        Flexible(
-                          child: Text(
-                            st.statusMsg,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: st.doneStep ? theme.good : theme.muted,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    HandView(
-                      hand: st.game.currentPlayer.hand,
-                      selectedId: st.game.selectedPieceId,
-                      selectedCells: st.game.activeCells,
-                      interactive: !st.doneStep,
-                      owner: 0,
-                      theme: theme,
-                      onSelect: vm.selectPiece,
-                      onRotate: vm.rotateSelected,
-                    ),
-                    const SizedBox(height: 16),
-                    // Действия.
-                    if (st.doneStep)
-                      _PrimaryButton(
-                        theme: theme,
-                        icon: last ? Icons.flag : Icons.arrow_forward,
-                        label: last
-                            ? tr('Завершить · +{coins} монет', {
-                                'coins': tutorialRewardCoins,
-                              })
-                            : tr('Дальше'),
-                        onTap: () {
-                          if (vm.next()) context.go('/');
-                        },
-                      )
-                    else
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: vm.retry,
-                          icon: Icon(
-                            Icons.refresh,
-                            size: 18,
-                            color: theme.muted,
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      // Прогресс-бар.
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                            end: st.progress.clamp(0.0, 1.0),
                           ),
-                          label: Text(
-                            tr('Заново'),
-                            style: TextStyle(color: theme.muted),
+                          duration: const Duration(milliseconds: 400),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, v, _) => LinearProgressIndicator(
+                            value: v,
+                            minHeight: 8,
+                            backgroundColor: theme.panel,
+                            valueColor: AlwaysStoppedAnimation(theme.p0),
                           ),
                         ),
                       ),
-                  ],
+                      const SizedBox(height: 14),
+                      // Карточка шага.
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: theme.panel,
+                          borderRadius: BorderRadius.circular(theme.cardRadius),
+                          border: Border.all(color: theme.line),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr(step.title),
+                              style: TextStyle(
+                                color: theme.ink,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                fontFamily: theme.fontDisplay,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              tr(step.description),
+                              style: TextStyle(
+                                color: theme.muted,
+                                fontSize: 13,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      BoardView(
+                        state: st.game,
+                        theme: theme,
+                        onPlace: vm.placeAt,
+                        skin: skin,
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (st.doneStep) ...[
+                            Icon(
+                              Icons.check_circle,
+                              size: 16,
+                              color: theme.good,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              st.statusMsg,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: st.doneStep ? theme.good : theme.muted,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      HandView(
+                        hand: st.game.currentPlayer.hand,
+                        selectedId: st.game.selectedPieceId,
+                        selectedCells: st.game.activeCells,
+                        interactive: !st.doneStep,
+                        owner: 0,
+                        theme: theme,
+                        onSelect: vm.selectPiece,
+                        onRotate: vm.rotateSelected,
+                      ),
+                      const SizedBox(height: 16),
+                      // Действия.
+                      if (st.doneStep)
+                        _PrimaryButton(
+                          theme: theme,
+                          icon: last ? Icons.flag : Icons.arrow_forward,
+                          label: last
+                              ? tr('Завершить · +{coins} монет', {
+                                  'coins': tutorialRewardCoins,
+                                })
+                              : tr('Дальше'),
+                          onTap: () {
+                            if (vm.next()) context.go('/');
+                          },
+                        )
+                      else
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: vm.retry,
+                            icon: Icon(
+                              Icons.refresh,
+                              size: 18,
+                              color: theme.muted,
+                            ),
+                            label: Text(
+                              tr('Заново'),
+                              style: TextStyle(color: theme.muted),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -20,10 +20,12 @@ import '../../modes/memory_duel/memory_duel_notifier.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
+import '../responsive.dart';
 import '../widgets/board_view.dart';
 import '../widgets/hand_view.dart';
 import '../widgets/icon_title.dart';
 import '../widgets/piece_controls.dart';
+import '../widgets/scaled_box.dart';
 
 /// Доступен ли поворот фигуры [p] при правилах [cfg] (> 1 ориентации).
 bool _canRotateCells(PieceInstance? p, RuleConfig cfg) {
@@ -88,7 +90,14 @@ class _MemoryDuelScreenState extends ConsumerState<MemoryDuelScreen> {
                 return Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: wide && playing ? 920 : 460,
+                      // Большое окно: поле до ~80 % высоты, панель — в desktopScale.
+                      maxWidth: wide && playing
+                          ? wideBoardSide(
+                                  MediaQuery.sizeOf(context),
+                                  base: 460,
+                                ) +
+                                460 * desktopScale(MediaQuery.sizeOf(context))
+                          : 460,
                     ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
@@ -420,13 +429,18 @@ class _PlacePhase extends StatelessWidget {
         children: [
           Flexible(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460, maxHeight: 460),
+              constraints: BoxConstraints.loose(
+                Size.square(
+                  wideBoardSide(MediaQuery.sizeOf(context), base: 460),
+                ),
+              ),
               child: boardW,
             ),
           ),
-          const SizedBox(width: 22),
-          SizedBox(
+          SizedBox(width: 22 * desktopScale(MediaQuery.sizeOf(context))),
+          ScaledBox(
             width: 300,
+            scale: desktopScale(MediaQuery.sizeOf(context)),
             child: Column(mainAxisSize: MainAxisSize.min, children: side),
           ),
         ],
@@ -519,13 +533,18 @@ class _ShowPhase extends StatelessWidget {
         children: [
           Flexible(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460, maxHeight: 460),
+              constraints: BoxConstraints.loose(
+                Size.square(
+                  wideBoardSide(MediaQuery.sizeOf(context), base: 460),
+                ),
+              ),
               child: boardW,
             ),
           ),
-          const SizedBox(width: 22),
-          SizedBox(
+          SizedBox(width: 22 * desktopScale(MediaQuery.sizeOf(context))),
+          ScaledBox(
             width: 300,
+            scale: desktopScale(MediaQuery.sizeOf(context)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
