@@ -147,7 +147,7 @@ class TutorialController extends Notifier<TutorialState> {
         game: newGame,
         comboInStep: combo,
         doneStep: true,
-        statusMsg: '✓ Готово! Жми «Дальше».',
+        statusMsg: 'Готово! Жми «Дальше».',
       );
     } else if (!hasAnyMove(board, newHand, defaultConfig)) {
       state = state.copyWith(

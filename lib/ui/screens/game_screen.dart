@@ -53,6 +53,7 @@ import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/board_view.dart';
+import '../widgets/game_glyph.dart';
 import '../widgets/hand_view.dart';
 import '../widgets/mini_piece.dart';
 import '../widgets/pilot_hud.dart';
@@ -1422,9 +1423,18 @@ class _GameOverOverlay extends StatelessWidget {
             for (final a in achievements)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 1),
-                child: Text(
-                  '${a.icon} ${a.title}',
-                  style: TextStyle(color: theme.ink, fontSize: 13),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GameGlyph(a.icon, size: 15, color: theme.p0),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        a.title,
+                        style: TextStyle(color: theme.ink, fontSize: 13),
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],
