@@ -7,13 +7,26 @@
 ///   показывает оверлеи (соперник ушёл, переподключение, конец матча с
 ///   ремачом). Игровой логики нет — она на сервере; здесь только View+команды.
 ///
+/// Управление — то же, что в офлайн-партии (общий обработчик
+/// `lib/ui/input/game_input.dart`), кроме паузы (часы хода у сервера):
+///   1 / 2 / 3, Tab / Shift+Tab — выбрать фигуру; R — повернуть; F — отразить;
+///   стрелки / WASD — целевая клетка; Enter / Space — поставить; Esc — снять
+///   выбор. Мышь: клик или перетаскивание из руки — поставить (на отпускании),
+///   колесо / правая кнопка — повернуть, средняя кнопка — отразить.
+///
+/// Паритет с офлайн-экраном: место под таймер зарезервировано на всю партию
+/// (доска не прыгает при смене хода), учитываются настройки «призрак» и
+/// «нейтральные клетки», а «Сдаться» и «Меню» во время матча спрашивают
+/// подтверждение (диалог управляется и с клавиатуры: Tab / Enter / Esc).
+///
+/// Потеря фокуса окна на онлайн-матч НЕ влияет: паузы нет, часы у сервера.
+///
 /// Соответствие TS: `screens/OnlineGame.tsx`.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -23,6 +36,8 @@ import '../../../achievements/engine.dart';
 import '../../../achievements/stats_controller.dart';
 import '../../../audio/audio_service.dart';
 import '../../../audio/sfx.dart';
+import '../../../game/game_state.dart';
+import '../../../l10n/tr.dart';
 import '../../../online/online_game_notifier.dart';
 import '../../../online/online_match_state.dart';
 import '../../../online/online_models.dart';
@@ -37,6 +52,8 @@ import '../../../shop/skins_controller.dart';
 import '../../decor/toast_stack.dart';
 import '../../design_tokens.dart';
 import '../../game/confetti_overlay.dart';
+import '../../input/game_input.dart';
+import '../../input/piece_mouse_shortcuts.dart';
 import '../../theme/theme_controller.dart';
 import '../../widgets/board_view.dart';
 import '../../widgets/hand_view.dart';
@@ -82,7 +99,8 @@ class OnlineGameScreen extends ConsumerStatefulWidget {
   ConsumerState<OnlineGameScreen> createState() => _OnlineGameScreenState();
 }
 
-class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
+class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen>
+    with GameInputMixin<OnlineGameScreen> {
   late final OnlineMatchArgs _args = OnlineMatchArgs(
     roomId: widget.roomId,
     me: widget.me,
@@ -176,6 +194,113 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
     _autoReturn?.cancel();
     _pilotTimer?.cancel();
     super.dispose();
+  }
+
+  // ── Общий ввод (клавиатура/мышь) — команды для [GameInputMixin] ──────────
+
+  /// Серверное состояние как [GameState] с локальным выбором фигуры.
+  GameState? _gameStateOf(OnlineMatchState match) {
+    final game = match.game;
+    if (game == null) return null;
+    return onlineToGameState(game, you: match.you).copyWith(
+      selectedPieceId: match.selectedPieceId,
+      orientIndex: match.orientIndex,
+    );
+  }
+
+  @override
+  GameState? get inputGame => _gameStateOf(ref.read(onlineGameProvider(_args)));
+
+  @override
+  bool get inputEnabled {
+    final m = ref.read(onlineGameProvider(_args));
+    final g = m.game;
+    return m.connected && g != null && !g.isOver && g.current == m.you;
+  }
+
+  @override
+  void inputSelect(String pieceId) =>
+      ref.read(onlineGameProvider(_args).notifier).selectPiece(pieceId);
+
+  @override
+  void inputRotate() =>
+      ref.read(onlineGameProvider(_args).notifier).rotateSelected();
+
+  @override
+  void inputDeselect() =>
+      ref.read(onlineGameProvider(_args).notifier).deselect();
+
+  @override
+  void inputPlace(int r, int c) =>
+      ref.read(onlineGameProvider(_args).notifier).placeAt(r, c);
+
+  // ── Подтверждения (сдаться / выйти) ───────────────────────────────────────
+
+  /// Спрашивает подтверждение опасного действия. Кнопка отмены в фокусе по
+  /// умолчанию: случайный Enter ничего не ломает; Esc закрывает диалог.
+  Future<bool> _confirm({
+    required String title,
+    required String body,
+    required String confirmLabel,
+    required Key confirmKey,
+  }) async {
+    final theme = Theme.of(context).extension<BlockDuelTheme>()!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.panel,
+        title: Text(title, style: TextStyle(color: theme.ink)),
+        content: Text(body, style: TextStyle(color: theme.muted)),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              tr('Остаться в игре'),
+              style: TextStyle(color: theme.ink),
+            ),
+          ),
+          FilledButton(
+            key: confirmKey,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: theme.bad,
+              foregroundColor: theme.onAccent,
+            ),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
+  /// «Сдаться»: только после подтверждения.
+  Future<void> _confirmResign() async {
+    final ok = await _confirm(
+      title: tr('Сдаться в этом матче?'),
+      body: tr('Матч сразу закончится твоим поражением.'),
+      confirmLabel: tr('Да, сдаться'),
+      confirmKey: const Key('online-confirm-resign'),
+    );
+    if (ok && mounted) ref.read(onlineGameProvider(_args).notifier).resign();
+  }
+
+  /// «Меню»: пока матч идёт — после подтверждения; после конца матча или при
+  /// окончательной потере связи — сразу.
+  Future<void> _confirmLeave() async {
+    final m = ref.read(onlineGameProvider(_args));
+    final live = m.game != null && !m.game!.isOver && !m.connectionLost;
+    if (live) {
+      final ok = await _confirm(
+        title: tr('Выйти из матча?'),
+        body: tr('Матч ещё идёт. Если не вернуться, он будет проигран.'),
+        confirmLabel: tr('Да, выйти'),
+        confirmKey: const Key('online-confirm-leave'),
+      );
+      if (!ok) return;
+    }
+    if (mounted) context.go(_exitRoute);
   }
 
   /// Сегодняшняя дата `YYYY-MM-DD` (клиентская) — для серии «дней подряд».
@@ -379,10 +504,8 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
       );
     }
 
-    final gs = onlineToGameState(game, you: match.you).copyWith(
-      selectedPieceId: match.selectedPieceId,
-      orientIndex: match.orientIndex,
-    );
+    final gs = _gameStateOf(match)!;
+    final settings = ref.watch(settingsControllerProvider);
     final myTurn = match.connected && !game.isOver && game.current == match.you;
     final canRotate =
         gs.selectedPiece != null &&
@@ -390,14 +513,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
 
     return Focus(
       autofocus: true,
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.keyR) {
-          vm.rotateSelected();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
+      onKeyEvent: handleGameKey,
       child: Scaffold(
         backgroundColor: theme.bg,
         body: Stack(
@@ -406,18 +522,41 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 720;
-                  final board = BoardView(
-                    state: gs,
-                    theme: theme,
-                    onPlace: vm.placeAt,
-                    skin: skinStyleOf(
-                      ref.watch(skinsControllerProvider).equipped,
+                  // Жесты мыши для выбранной фигуры (колесо/правая/средняя).
+                  final mouseOn = myTurn && gs.selectedPiece != null;
+                  final board = PieceMouseShortcuts(
+                    enabled: mouseOn,
+                    onRotate: vm.rotateSelected,
+                    onFlip: flipCallback,
+                    child: BoardView(
+                      state: gs,
+                      theme: theme,
+                      onPlace: vm.placeAt,
+                      showGhost: settings.ghostEnabled,
+                      // Доступность (§ 10.3): нейтральные клетки — игнор скинов.
+                      skin: settings.accessibilityNeutralSkins
+                          ? SkinStyle.plain
+                          : skinStyleOf(
+                              ref.watch(skinsControllerProvider).equipped,
+                            ),
+                      cursor: boardCursor,
                     ),
+                  );
+                  // Место под таймер держим всю партию: на ходу соперника он
+                  // скрыт, но высоту сохраняет — доска не прыгает при смене
+                  // хода (как на офлайн-экране).
+                  final timerOn = gs.turnLimit.isFinite && gs.turnLimit > 0;
+                  final timer = Visibility(
+                    visible: myTurn,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: TurnTimer(state: gs, theme: theme),
                   );
                   final topBar = _TopBar(
                     theme: theme,
-                    onMenu: () => context.go(_exitRoute),
-                    onResign: game.isOver ? null : vm.resign,
+                    onMenu: _confirmLeave,
+                    onResign: game.isOver ? null : _confirmResign,
                     reconnecting:
                         !match.connected &&
                         !game.isOver &&
@@ -434,15 +573,24 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                       onDeselect: vm.deselect,
                     ),
                     const SizedBox(height: 10),
-                    HandView(
-                      hand: gs.currentPlayer.hand,
-                      selectedId: gs.selectedPieceId,
-                      selectedCells: gs.activeCells,
-                      interactive: myTurn,
-                      owner: game.current,
-                      theme: theme,
-                      onSelect: vm.selectPiece,
+                    PieceMouseShortcuts(
+                      enabled: mouseOn,
                       onRotate: vm.rotateSelected,
+                      onFlip: flipCallback,
+                      child: HandView(
+                        hand: gs.currentPlayer.hand,
+                        selectedId: gs.selectedPieceId,
+                        selectedCells: gs.activeCells,
+                        interactive: myTurn,
+                        owner: game.current,
+                        theme: theme,
+                        onSelect: vm.selectPiece,
+                        onRotate: vm.rotateSelected,
+                        onDragStart: handDragStart,
+                        onDragUpdate: handDragUpdate,
+                        onDragEnd: handDragEnd,
+                        onDragCancel: handDragCancel,
+                      ),
                     ),
                   ];
 
@@ -474,9 +622,9 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                                       topBar,
                                       const SizedBox(height: 10),
                                       Scoreboard(state: gs, theme: theme),
-                                      if (myTurn) ...[
+                                      if (timerOn) ...[
                                         const SizedBox(height: 10),
-                                        TurnTimer(state: gs, theme: theme),
+                                        timer,
                                       ],
                                       const SizedBox(height: 12),
                                       ...panel,
@@ -503,9 +651,9 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                               topBar,
                               const SizedBox(height: 10),
                               Scoreboard(state: gs, theme: theme),
-                              if (myTurn) ...[
+                              if (timerOn) ...[
                                 const SizedBox(height: 10),
-                                TurnTimer(state: gs, theme: theme),
+                                timer,
                               ],
                               const SizedBox(height: 12),
                               board,
@@ -518,6 +666,15 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                     ),
                   );
                 },
+              ),
+            ),
+            // Фигура под указателем, пока её тащат из руки к доске.
+            Positioned.fill(
+              child: HandDragAvatar(
+                position: handDragPosition,
+                cells: gs.activeCells,
+                owner: game.current,
+                grab: handDragGrab,
               ),
             ),
             Positioned.fill(child: ConfettiOverlay(game: _confetti)),

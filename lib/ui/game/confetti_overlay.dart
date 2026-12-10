@@ -8,6 +8,10 @@
 ///   Цвета приходят из темы (p0/p1/good). Прозрачный полноэкранный слой поверх
 ///   игры; ввод не перехватывает.
 ///
+/// Расход в простое: пока частиц нет, игровой цикл Flame остановлен
+/// ([ConfettiGame.update] ставит движок на паузу, [ConfettiGame.burst] будит
+/// его) — прозрачный слой не перерисовывается 60 раз в секунду впустую.
+///
 /// Соответствие TS: `components/Confetti.tsx`, правило `.confetti-bit` и
 /// `@keyframes confettifall` (translate→110vh + rotate + opacity→0).
 library;
@@ -27,9 +31,26 @@ class ConfettiGame extends FlameGame {
   @override
   Color backgroundColor() => const Color(0x00000000);
 
+  /// Кадров подряд без частиц (см. [update]).
+  int _idleFrames = 0;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    // Частиц нет — цикл не нужен. Ждём пару кадров: добавленная система
+    // частиц появляется среди детей только на следующем шаге цикла.
+    if (!children.any((c) => c is ParticleSystemComponent)) {
+      if (++_idleFrames >= 2 && !paused) pauseEngine();
+    } else {
+      _idleFrames = 0;
+    }
+  }
+
   /// Выпускает один залп из 32 конфетти цветов [colors] (палитра темы).
   void burst(List<Color> colors) {
     if (!isMounted || colors.isEmpty) return;
+    _idleFrames = 0;
+    if (paused) resumeEngine();
     final w = size.x;
     final h = size.y;
     const count = 32;
@@ -89,6 +110,9 @@ class ConfettiOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     // autofocus: false — декоративный слой не должен перехватывать фокус и
     // клавиши у экрана (Flame-виджет по умолчанию забирает и то, и другое).
-    return IgnorePointer(child: GameWidget(game: game, autofocus: false));
+    // ExcludeFocus — чтобы и Tab-обход фокуса не попадал в Flame-виджет.
+    return IgnorePointer(
+      child: ExcludeFocus(child: GameWidget(game: game, autofocus: false)),
+    );
   }
 }

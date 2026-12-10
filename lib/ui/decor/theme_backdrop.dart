@@ -11,9 +11,12 @@
 ///   Частицы засеяны тем же PRNG ядра, что в TS (`makeRng(7)` для candy-битов,
 ///   `makeRng(100+i)` для зданий) — раскладка совпадает с веб-версией.
 ///
-/// Анимация идёт от свободного [Ticker] (монотонные секунды); при включённом
-/// `reduceMotion` тикер не запускается — рисуется статичный кадр (как CSS
-/// `prefers-reduced-motion`). Чистый View: тему и настройку читает из провайдеров.
+/// Анимация идёт от свободного [Ticker] (монотонные секунды). Тикер работает
+/// только когда есть что анимировать: тема не статичная (neutral — статична),
+/// `reduceMotion` выключен (иначе рисуется статичный кадр, как CSS
+/// `prefers-reduced-motion`) и приложение в фокусе (alt-tab / оверлей Steam /
+/// свёрнутое окно — фон замирает на текущем кадре и не тратит батарею).
+/// Чистый View: тему и настройку читает из провайдеров.
 ///
 /// Соответствие TS: `components/ThemeBackdrop.tsx`, `components/FloatingTheme`
 /// (декор), правила `.candy-*`/`.night-*` и `@keyframes floatdown/beamsweep/
@@ -55,6 +58,20 @@ class _ThemeBackdropState extends ConsumerState<ThemeBackdrop>
   /// Свободный тикер (репейнт-часы); null, когда анимация выключена.
   Ticker? _ticker;
 
+  /// Секунды, набежавшие до последней остановки тикера: после возврата фокуса
+  /// анимация продолжается с того же кадра, а не прыгает в начало.
+  double _clockBase = 0;
+
+  /// В фокусе ли приложение (иначе тикер стоит).
+  bool _appActive = true;
+
+  /// Слушатель жизненного цикла приложения (фокус окна).
+  late final AppLifecycleListener _lifecycle;
+
+  /// Идёт ли сейчас анимация фона (для тестов расхода в простое).
+  @visibleForTesting
+  bool get debugTicking => _ticker?.isTicking ?? false;
+
   /// Показывать ли декоративных пони (настройка «маскоты»).
   bool _mascotsEnabled = true;
 
@@ -71,28 +88,46 @@ class _ThemeBackdropState extends ConsumerState<ThemeBackdrop>
   void initState() {
     super.initState();
     _ticker = createTicker((elapsed) {
-      _clock.value = elapsed.inMicroseconds / 1e6;
+      _clock.value = _clockBase + elapsed.inMicroseconds / 1e6;
     });
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        final active = state == AppLifecycleState.resumed;
+        if (active != _appActive) setState(() => _appActive = active);
+      },
+    );
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _ticker?.dispose();
     _clock.dispose();
     super.dispose();
   }
 
-  /// Запускает/останавливает тикер в зависимости от настройки reduceMotion.
-  void _syncTicker({required bool reduceMotion}) {
+  /// Запускает/останавливает тикер: он нужен только анимированной теме
+  /// ([animated]) без [reduceMotion] и пока приложение в фокусе.
+  void _syncTicker({required bool reduceMotion, required bool animated}) {
     final t = _ticker;
     if (t == null) return;
-    if (reduceMotion) {
-      if (t.isTicking) {
-        t.stop();
-        _clock.value = 0;
-      }
-    } else if (!t.isTicking) {
-      t.start();
+    final run = animated && !reduceMotion && _appActive;
+    if (run) {
+      if (!t.isTicking) t.start();
+      return;
+    }
+    if (t.isTicking) {
+      // Запоминаем кадр, на котором остановились (см. [_clockBase]).
+      _clockBase = _clock.value;
+      t.stop();
+    }
+    if (reduceMotion && _clock.value != 0) {
+      // Статичный кадр reduce-motion — всегда нулевая фаза.
+      _clockBase = 0;
+      // Значение часов меняем после кадра: мы внутри build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !(_ticker?.isTicking ?? false)) _clock.value = 0;
+      });
     }
   }
 
@@ -106,7 +141,10 @@ class _ThemeBackdropState extends ConsumerState<ThemeBackdrop>
       settingsControllerProvider.select((s) => s.mascotsEnabled),
     );
     final tokens = Theme.of(context).extension<BlockDuelTheme>()!;
-    _syncTicker(reduceMotion: reduceMotion);
+    _syncTicker(
+      reduceMotion: reduceMotion,
+      animated: themeId != ThemeId.neutral,
+    );
 
     return Positioned.fill(
       child: RepaintBoundary(

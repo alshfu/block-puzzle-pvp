@@ -11,6 +11,7 @@
 library;
 
 import 'common.dart';
+import 'game_input.dart';
 
 /// Полный английский словарь. Одинаковый ключ в двух частях — ошибка
 /// (ловит тест `test/l10n/dictionary_test.dart`).
@@ -19,4 +20,4 @@ final Map<String, String> enTranslations = {
 };
 
 /// Части словаря по областям (для теста на дубли ключей).
-const List<Map<String, String>> enParts = [enCommon];
+const List<Map<String, String>> enParts = [enCommon, enGameInput];
