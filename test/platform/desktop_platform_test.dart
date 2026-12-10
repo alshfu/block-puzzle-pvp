@@ -103,6 +103,16 @@ void main() {
     expect(Settings.fromJson(legacy).fullscreen, isFalse);
   });
 
+  test('состав режимов: в Steam только релизные, вне Steam все', () {
+    for (final m in ['bot', 'hotseat', 'arcade', 'puzzle', 'tutorial']) {
+      expect(isModeInRelease(m, steam: true), isTrue, reason: m);
+    }
+    for (final m in steamHiddenModes) {
+      expect(isModeInRelease(m, steam: true), isFalse, reason: m);
+      expect(isModeInRelease(m, steam: false), isTrue, reason: m);
+    }
+  });
+
   test('размер окна: разбор сохранённого значения', () {
     expect(parseWindowSize('1280,800'), const Size(1280, 800));
     expect(parseWindowSize(null), isNull);

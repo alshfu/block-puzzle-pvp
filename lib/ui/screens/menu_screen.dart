@@ -630,8 +630,8 @@ class _Actions extends StatelessWidget {
           _SectionLabel(tokens: tokens, text: tr(title)),
           ...cardRows(columns: columns, stretchLast: true, [
             for (final (mode, name, sub) in modes)
-              // «Авто-шоу» — инструмент эфира, в Steam-сборке скрыт.
-              if (mode != GameMode.showcase || showsShowcaseMode)
+              // Состав режимов зависит от сборки (в Steam — только релизные).
+              if (showsMode(mode.name))
                 _ModeButton(
                   tokens: tokens,
                   icon: modeIcon(mode.name),

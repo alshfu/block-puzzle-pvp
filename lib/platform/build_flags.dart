@@ -15,6 +15,9 @@
 ///   [showsRealMoneyPacks]   — показывать ли пакеты кристаллов за деньги.
 ///   [showsShowcaseMode]     — показывать ли режим «Авто-шоу» (стрим-инструмент).
 ///   [showsCloudAccount]     — показывать ли вход через Google / Firebase.
+///   [isModeInRelease]       — входит ли режим в состав сборки (в Steam-
+///                             релизе 1.0 — дуэль 9×9 и «Силуэты»).
+///   [showsMode]             — то же для текущей сборки.
 ///
 /// Платформа берётся из `defaultTargetPlatform`, поэтому в тестах её можно
 /// подменить через `debugDefaultTargetPlatformOverride`.
@@ -57,3 +60,20 @@ bool get showsShowcaseMode => !steamBuild;
 /// Показывать ли раздел облачного аккаунта (Google / Firebase). В Steam
 /// личность игрока — это Steam-аккаунт.
 bool get showsCloudAccount => !steamBuild;
+
+/// Режимы, не входящие в Steam-релиз 1.0: прототипы, которые пока не
+/// доведены до уровня основной игры. Имена — как у `GameMode.name`.
+const Set<String> steamHiddenModes = {
+  'memoryDuel',
+  'match3',
+  'coop',
+  'memorySolo',
+  'showcase',
+};
+
+/// Входит ли режим [modeName] в состав сборки. Вне Steam доступны все режимы.
+bool isModeInRelease(String modeName, {required bool steam}) =>
+    !steam || !steamHiddenModes.contains(modeName);
+
+/// Показывать ли режим [modeName] в текущей сборке.
+bool showsMode(String modeName) => isModeInRelease(modeName, steam: steamBuild);
