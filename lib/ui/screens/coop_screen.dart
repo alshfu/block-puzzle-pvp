@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../../modes/coop/coop_notifier.dart';
 import '../../modes/coop/coop_state.dart';
 import '../decor/cell_fx.dart';
@@ -130,9 +131,9 @@ class _CoopScreenState extends ConsumerState<CoopScreen> {
                 canRotate: _canRotate(state),
                 onRotate: notifier.rotate,
                 onDeselect: notifier.deselect,
-                hint:
-                    'Ход: ${state.currentPlayer.name} · '
-                    'выбери фигуру и тапни по доске',
+                hint: tr('Ход: {name} · выбери фигуру и нажми на доску', {
+                  'name': tr(state.currentPlayer.name),
+                }),
               ),
             ],
           );
@@ -203,7 +204,7 @@ class _Header extends StatelessWidget {
       children: [
         IconButton(
           onPressed: () => context.go('/'),
-          tooltip: 'В меню',
+          tooltip: tr('В меню'),
           icon: Icon(Icons.arrow_back, color: tokens.ink),
         ),
         const SizedBox(width: 2),
@@ -222,7 +223,7 @@ class _Header extends StatelessWidget {
         IconButton(
           onPressed: onNewGame,
           icon: Icon(Icons.refresh, color: tokens.muted),
-          tooltip: 'Новая партия',
+          tooltip: tr('Новая партия'),
         ),
       ],
     );
@@ -327,7 +328,7 @@ class _Scoreboard extends StatelessWidget {
           Expanded(
             child: _PlayerChip(
               tokens: tokens,
-              name: state.players[i].name,
+              name: tr(state.players[i].name),
               score: state.players[i].score,
               color: tokens.playerColor(i),
               active: !state.gameOver && state.current == i,
@@ -433,8 +434,8 @@ class _ResultOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final winner = state.winner;
     final title = winner == null
-        ? 'Ничья!'
-        : '${state.players[winner].name} победил';
+        ? tr('Ничья!')
+        : tr('{name} победил', {'name': tr(state.players[winner].name)});
     final scoreText = '${state.players[0].score} : ${state.players[1].score}';
     return Positioned.fill(
       child: TweenAnimationBuilder<double>(
@@ -483,7 +484,7 @@ class _ResultOverlay extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Счёт $scoreText',
+                  tr('Счёт {score}', {'score': scoreText}),
                   style: TextStyle(color: tokens.muted, fontSize: 14),
                 ),
                 const SizedBox(height: 18),
@@ -497,7 +498,7 @@ class _ResultOverlay extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                         child: Text(
-                          'В меню',
+                          tr('В меню'),
                           style: TextStyle(color: tokens.ink),
                         ),
                       ),
@@ -510,7 +511,7 @@ class _ResultOverlay extends StatelessWidget {
                           backgroundColor: tokens.p0,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: const Text('Ещё раз'),
+                        child: Text(tr('Ещё раз')),
                       ),
                     ),
                   ],

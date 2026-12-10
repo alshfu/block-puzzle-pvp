@@ -220,7 +220,7 @@ class MemorySoloNotifier extends Notifier<MemorySoloState> {
   GameState _gameWith(Board board, List<PieceInstance> hand) => GameState(
     board: board,
     players: [
-      PlayerState(score: 0, combo: 0, hand: hand, name: 'Вы'),
+      PlayerState(score: 0, combo: 0, hand: hand, name: 'Вы'), // l10n-ignore
     ],
     current: 0,
     round: 0,

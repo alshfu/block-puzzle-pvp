@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../../modes/memory_solo/memory_solo_notifier.dart';
 import '../../modes/memory_solo/memory_solo_puzzle.dart';
 import '../../modes/memory_solo/memory_solo_store.dart';
@@ -176,7 +177,7 @@ class _PickDifficulty extends ConsumerWidget {
             const SizedBox(width: 4),
             IconTitle(
               icon: Icons.psychology_outlined,
-              text: 'Память: соло',
+              text: tr('Память: соло'),
               iconColor: tokens.p0,
               style: TextStyle(
                 color: tokens.ink,
@@ -191,8 +192,10 @@ class _PickDifficulty extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Text(
-            'Запомни раскладку за несколько секунд, затем собери её по памяти '
-            'теми же фигурами. Чем точнее и быстрее — тем выше счёт.',
+            tr(
+              'Запомни раскладку за несколько секунд, затем собери её по '
+              'памяти теми же фигурами. Чем точнее и быстрее — тем выше счёт.',
+            ),
             style: TextStyle(color: tokens.muted, fontSize: 13, height: 1.35),
           ),
         ),
@@ -252,7 +255,7 @@ class _DifficultyCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        difficulty.label,
+                        tr(difficulty.label),
                         style: TextStyle(
                           color: tokens.ink,
                           fontSize: 16,
@@ -261,9 +264,18 @@ class _DifficultyCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${difficulty.pieceCount} фигур · показ '
-                        '${difficulty.showSeconds.toStringAsFixed(0)} с · '
-                        'сборка ${difficulty.reconstructSeconds.toStringAsFixed(0)} с',
+                        tr('{n} {pieces} · показ {show} с · сборка {build} с', {
+                          'n': difficulty.pieceCount,
+                          'pieces': plural(
+                            difficulty.pieceCount,
+                            one: 'фигура',
+                            few: 'фигуры',
+                            many: 'фигур',
+                          ),
+                          'show': difficulty.showSeconds.toStringAsFixed(0),
+                          'build': difficulty.reconstructSeconds
+                              .toStringAsFixed(0),
+                        }),
                         style: TextStyle(color: tokens.muted, fontSize: 12),
                       ),
                     ],
@@ -294,7 +306,7 @@ class _DifficultyCard extends StatelessWidget {
                         ],
                       ),
                       Text(
-                        'рекорд',
+                        tr('рекорд'),
                         style: TextStyle(color: tokens.muted, fontSize: 10),
                       ),
                     ],
@@ -332,7 +344,7 @@ class _PlayPhase extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final game = state.game!;
     final notifier = ref.read(memorySoloProvider.notifier);
-    final title = showing ? 'Запомни раскладку' : 'Собери по памяти';
+    final title = showing ? tr('Запомни раскладку') : tr('Собери по памяти');
     final titleIcon = showing
         ? Icons.visibility_outlined
         : Icons.extension_outlined;
@@ -354,7 +366,7 @@ class _PlayPhase extends ConsumerWidget {
           ),
         ),
         Text(
-          '${state.phaseRemaining.ceil()} с',
+          tr('{n} с', {'n': state.phaseRemaining.ceil()}),
           style: TextStyle(
             color: state.phaseRatio < 0.25 ? tokens.bad : tokens.ink,
             fontSize: 18,
@@ -382,7 +394,7 @@ class _PlayPhase extends ConsumerWidget {
     final List<Widget> bottom = showing
         ? [
             Text(
-              'Запоминай позиции фигур — доска вот-вот очистится.',
+              tr('Запоминай позиции фигур — доска вот-вот очистится.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: tokens.muted, fontSize: 13),
             ),
@@ -405,7 +417,9 @@ class _PlayPhase extends ConsumerWidget {
               canRotate: _canRotateCells(game.selectedPiece, game.cfg),
               onRotate: notifier.rotate,
               onDeselect: notifier.deselect,
-              hint: 'Осталось фигур: $placed · выбери и тапни по доске',
+              hint: tr('Осталось фигур: {n} · выбери и нажми на доску', {
+                'n': placed,
+              }),
             ),
             const SizedBox(height: 4),
             Center(
@@ -413,7 +427,7 @@ class _PlayPhase extends ConsumerWidget {
                 onPressed: notifier.finishNow,
                 icon: Icon(Icons.check, size: 18, color: tokens.p0),
                 label: Text(
-                  'Готово',
+                  tr('Готово'),
                   style: TextStyle(
                     color: tokens.p0,
                     fontWeight: FontWeight.w700,
@@ -496,7 +510,7 @@ class _DonePhase extends StatelessWidget {
         const SizedBox(height: 8),
         IconTitle(
           icon: headlineIcon,
-          text: headline,
+          text: tr(headline),
           center: true,
           iconColor: tokens.p0,
           style: TextStyle(
@@ -508,7 +522,7 @@ class _DonePhase extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          state.difficulty?.label ?? '',
+          tr(state.difficulty?.label ?? ''),
           textAlign: TextAlign.center,
           style: TextStyle(color: tokens.muted, fontSize: 13),
         ),
@@ -526,13 +540,17 @@ class _DonePhase extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _Stat(tokens: tokens, label: 'Точность', value: '$pct%'),
+              _Stat(tokens: tokens, label: tr('Точность'), value: '$pct%'),
               _Stat(
                 tokens: tokens,
-                label: 'Клетки',
+                label: tr('Клетки'),
                 value: '${result.correctCells}/${result.totalCells}',
               ),
-              _Stat(tokens: tokens, label: 'Счёт', value: '${result.score}'),
+              _Stat(
+                tokens: tokens,
+                label: tr('Счёт'),
+                value: '${result.score}',
+              ),
             ],
           ),
         ),
@@ -540,7 +558,7 @@ class _DonePhase extends StatelessWidget {
           const SizedBox(height: 8),
           IconTitle(
             icon: Icons.emoji_events,
-            text: 'Новый рекорд!',
+            text: tr('Новый рекорд!'),
             center: true,
             style: TextStyle(
               color: tokens.p0,
@@ -551,7 +569,7 @@ class _DonePhase extends StatelessWidget {
         ],
         const SizedBox(height: 14),
         Text(
-          'Целевая раскладка:',
+          tr('Целевая раскладка:'),
           style: TextStyle(color: tokens.muted, fontSize: 12),
         ),
         const SizedBox(height: 6),
@@ -571,7 +589,7 @@ class _DonePhase extends StatelessWidget {
                   side: BorderSide(color: tokens.line),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: Text('В меню', style: TextStyle(color: tokens.ink)),
+                child: Text(tr('В меню'), style: TextStyle(color: tokens.ink)),
               ),
             ),
             const SizedBox(width: 12),
@@ -583,7 +601,7 @@ class _DonePhase extends StatelessWidget {
                   foregroundColor: tokens.onAccent,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: const Text('Ещё раз'),
+                child: Text(tr('Ещё раз')),
               ),
             ),
           ],

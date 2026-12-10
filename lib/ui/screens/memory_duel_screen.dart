@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../../modes/memory_duel/memory_duel_notifier.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
@@ -35,7 +36,7 @@ bool _canRotateCells(PieceInstance? p, RuleConfig cfg) {
 const double _duelSideBySideWidth = 720;
 
 /// Имя игрока по индексу.
-String _playerName(int i) => 'Игрок ${i + 1}';
+String _playerName(int i) => tr('Игрок {n}', {'n': i + 1});
 
 /// Экран режима «Memory Duel».
 class MemoryDuelScreen extends ConsumerStatefulWidget {
@@ -101,13 +102,26 @@ class _MemoryDuelScreenState extends ConsumerState<MemoryDuelScreen> {
                             DuelPhase.introArrange => _Intro(
                               tokens: tokens,
                               icon: Icons.visibility_off_outlined,
-                              title:
-                                  '${_playerName(state.arranger)} расставляет',
-                              body:
-                                  'Раунд ${state.round + 1}. ${_playerName(state.reproducer)} '
-                                  'не подсматривает! Расставь $memoryDuelPieces фигур — '
-                                  'соперник будет их запоминать.',
-                              button: 'Я готов расставлять',
+                              title: tr('{name} расставляет', {
+                                'name': _playerName(state.arranger),
+                              }),
+                              body: tr(
+                                'Раунд {round}. {name} не подсматривает! '
+                                'Расставь {n} {pieces} — соперник будет их '
+                                'запоминать.',
+                                {
+                                  'round': state.round + 1,
+                                  'name': _playerName(state.reproducer),
+                                  'n': memoryDuelPieces,
+                                  'pieces': plural(
+                                    memoryDuelPieces,
+                                    one: 'фигуру',
+                                    few: 'фигуры',
+                                    many: 'фигур',
+                                  ),
+                                },
+                              ),
+                              button: tr('Я готов расставлять'),
                               onTap: notifier.proceed,
                               onBack: () => context.go('/'),
                             ),
@@ -115,10 +129,13 @@ class _MemoryDuelScreenState extends ConsumerState<MemoryDuelScreen> {
                               tokens: tokens,
                               state: state,
                               titleIcon: Icons.extension_outlined,
-                              title:
-                                  '${_playerName(state.arranger)}: расставь узор',
-                              hint:
-                                  'Поставь фигуры как хочешь — это нужно будет повторить.',
+                              title: tr('{name}: расставь узор', {
+                                'name': _playerName(state.arranger),
+                              }),
+                              hint: tr(
+                                'Поставь фигуры как хочешь — это нужно будет '
+                                'повторить.',
+                              ),
                               onPlace: notifier.placeAt,
                               onSelect: notifier.select,
                               onRotate: notifier.rotate,
@@ -130,12 +147,23 @@ class _MemoryDuelScreenState extends ConsumerState<MemoryDuelScreen> {
                             DuelPhase.introMemorize => _Intro(
                               tokens: tokens,
                               icon: Icons.visibility_outlined,
-                              title:
-                                  '${_playerName(state.reproducer)}, приготовься',
-                              body:
-                                  'Сейчас покажем раскладку ${memoryDuelShowSeconds.toStringAsFixed(0)} '
-                                  'секунд — запомни и повтори её теми же фигурами.',
-                              button: 'Показать раскладку',
+                              title: tr('{name}, приготовься', {
+                                'name': _playerName(state.reproducer),
+                              }),
+                              body: tr(
+                                'Сейчас покажем раскладку на {n} {seconds} — '
+                                'запомни и повтори её теми же фигурами.',
+                                {
+                                  'n': memoryDuelShowSeconds.round(),
+                                  'seconds': plural(
+                                    memoryDuelShowSeconds.round(),
+                                    one: 'секунду',
+                                    few: 'секунды',
+                                    many: 'секунд',
+                                  ),
+                                },
+                              ),
+                              button: tr('Показать раскладку'),
                               onTap: notifier.proceed,
                               onBack: () => context.go('/'),
                             ),
@@ -148,9 +176,10 @@ class _MemoryDuelScreenState extends ConsumerState<MemoryDuelScreen> {
                               tokens: tokens,
                               state: state,
                               titleIcon: Icons.psychology_outlined,
-                              title:
-                                  '${_playerName(state.reproducer)}: повтори',
-                              hint: 'Воспроизведи раскладку по памяти.',
+                              title: tr('{name}: повтори', {
+                                'name': _playerName(state.reproducer),
+                              }),
+                              hint: tr('Воспроизведи раскладку по памяти.'),
                               onPlace: notifier.placeAt,
                               onSelect: notifier.select,
                               onRotate: notifier.rotate,
@@ -321,7 +350,7 @@ class _PlacePhase extends StatelessWidget {
         ),
         if (showTimer)
           Text(
-            '${state.phaseRemaining.ceil()} с',
+            tr('{n} с', {'n': state.phaseRemaining.ceil()}),
             style: TextStyle(
               color: state.phaseRatio < 0.25 ? tokens.bad : tokens.ink,
               fontSize: 17,
@@ -358,14 +387,17 @@ class _PlacePhase extends StatelessWidget {
       canRotate: _canRotateCells(game.selectedPiece, game.cfg),
       onRotate: onRotate,
       onDeselect: onDeselect,
-      hint: 'Осталось фигур: ${game.currentPlayer.hand.length} · $hint',
+      hint: tr('Осталось фигур: {n} · {hint}', {
+        'n': game.currentPlayer.hand.length,
+        'hint': hint,
+      }),
     );
     final finishBtn = Center(
       child: TextButton.icon(
         onPressed: onFinish,
         icon: Icon(Icons.check, size: 18, color: tokens.p0),
         label: Text(
-          'Готово',
+          tr('Готово'),
           style: TextStyle(color: tokens.p0, fontWeight: FontWeight.w700),
         ),
       ),
@@ -437,7 +469,7 @@ class _ShowPhase extends StatelessWidget {
         Expanded(
           child: IconTitle(
             icon: Icons.visibility_outlined,
-            text: 'Запоминай!',
+            text: tr('Запоминай!'),
             iconColor: tokens.p0,
             style: TextStyle(
               color: tokens.ink,
@@ -448,7 +480,7 @@ class _ShowPhase extends StatelessWidget {
           ),
         ),
         Text(
-          '${state.phaseRemaining.ceil()} с',
+          tr('{n} с', {'n': state.phaseRemaining.ceil()}),
           style: TextStyle(
             color: state.phaseRatio < 0.25 ? tokens.bad : tokens.ink,
             fontSize: 18,
@@ -473,7 +505,10 @@ class _ShowPhase extends StatelessWidget {
       showGhost: false,
     );
     final note = Text(
-      'Запомни расположение — сейчас доска очистится и нужно будет повторить.',
+      tr(
+        'Запомни расположение — сейчас доска очистится и нужно будет '
+        'повторить.',
+      ),
       textAlign: TextAlign.center,
       style: TextStyle(color: tokens.muted, fontSize: 13),
     );
@@ -548,8 +583,8 @@ class _RoundResult extends StatelessWidget {
               ? Icons.gps_fixed
               : Icons.check_circle_outline,
           text: (result?.perfect ?? false)
-              ? 'Идеально!'
-              : 'Раунд ${state.round + 1} сыгран',
+              ? tr('Идеально!')
+              : tr('Раунд {n} сыгран', {'n': state.round + 1}),
           center: true,
           iconColor: tokens.good,
           style: TextStyle(
@@ -561,9 +596,23 @@ class _RoundResult extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          '${_playerName(state.reproducer)} воспроизвёл на $pct%\n'
-          '(${result?.correctCells ?? 0}/${result?.totalCells ?? 0} клеток) · '
-          '${result?.score ?? 0} очков',
+          tr(
+            '{name} воспроизвёл на {pct}%\n'
+            '({correct}/{total} клеток) · {score} {points}',
+            {
+              'name': _playerName(state.reproducer),
+              'pct': pct,
+              'correct': result?.correctCells ?? 0,
+              'total': result?.totalCells ?? 0,
+              'score': result?.score ?? 0,
+              'points': plural(
+                result?.score ?? 0,
+                one: 'очко',
+                few: 'очка',
+                many: 'очков',
+              ),
+            },
+          ),
           textAlign: TextAlign.center,
           style: TextStyle(color: tokens.muted, fontSize: 15, height: 1.5),
         ),
@@ -575,7 +624,9 @@ class _RoundResult extends StatelessWidget {
             foregroundColor: tokens.onAccent,
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
-          child: Text(last ? 'Показать итог' : 'Дальше — меняемся ролями'),
+          child: Text(
+            last ? tr('Показать итог') : tr('Дальше — меняемся ролями'),
+          ),
         ),
         const SizedBox(height: 8),
       ],
@@ -602,7 +653,9 @@ class _Done extends StatelessWidget {
     final winner = state.winner;
     final s0 = state.reproResult[0]?.score ?? 0;
     final s1 = state.reproResult[1]?.score ?? 0;
-    final title = winner == null ? 'Ничья!' : '${_playerName(winner)} победил';
+    final title = winner == null
+        ? tr('Ничья!')
+        : tr('{name} победил', {'name': _playerName(winner)});
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -645,7 +698,7 @@ class _Done extends StatelessWidget {
                   side: BorderSide(color: tokens.line),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: Text('В меню', style: TextStyle(color: tokens.ink)),
+                child: Text(tr('В меню'), style: TextStyle(color: tokens.ink)),
               ),
             ),
             const SizedBox(width: 12),
@@ -657,7 +710,7 @@ class _Done extends StatelessWidget {
                   foregroundColor: tokens.onAccent,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: const Text('Ещё раз'),
+                child: Text(tr('Ещё раз')),
               ),
             ),
           ],

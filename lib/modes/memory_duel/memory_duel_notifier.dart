@@ -342,7 +342,7 @@ class MemoryDuelNotifier extends Notifier<MemoryDuelState> {
   /// Снимок [GameState] с одним игроком (board+hand+selection).
   GameState _gameWith(Board board, List<PieceInstance> hand) => GameState(
     board: board,
-    players: [PlayerState(score: 0, combo: 0, hand: hand, name: 'Игрок')],
+    players: [PlayerState(score: 0, combo: 0, hand: hand, name: 'Игрок')], // l10n-ignore
     current: 0,
     round: 0,
     gameOver: false,
