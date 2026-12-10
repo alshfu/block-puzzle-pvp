@@ -4,7 +4,10 @@
 ///   Управляет прохождением уровня поверх pure-ядра (`puzzle_core.dart`):
 ///   загружает уровень и раздаёт руку, обслуживает команды View (выбор/поворот/
 ///   снятие фигуры, постановка только внутрь маски, отмена хода, рестарт,
-///   подсказка) и определяет решение (рука опустела → силуэт собран). Считает
+///   подсказка) и определяет решение (рука опустела → силуэт собран). Подсказка
+///   берётся из РЕАЛЬНОГО решения текущей позиции (`puzzleHint` ядра: эталон,
+///   пока игрок с ним согласован, иначе решатель) и кладётся в состояние —
+///   включая исход «тупик, нужна отмена». Считает
 ///   сделанные ходы (промахи их тратят) и итоговый счёт. Без `BuildContext`/
 ///   виджетов/таймеров — награды/рекорды (монеты, время, лучший счёт)
 ///   начисляет View на переходе в `solved` (как в 9×9).
@@ -17,7 +20,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'puzzle_core.dart';
 import 'puzzle_pack.dart';
-import 'puzzle_pieces.dart';
 import 'puzzle_state.dart';
 
 /// Размер палитры цветов фигур (для раскраски на поле).
@@ -43,19 +45,32 @@ class PuzzleNotifier extends Notifier<PuzzleState> {
   /// Выбирает фигуру руки по [instanceId] (сбрасывает ориентацию).
   void selectPiece(String instanceId) {
     if (state.solved) return;
-    state = state.copyWith(selectedInstanceId: instanceId, orientIndex: 0);
+    state = state.copyWith(
+      selectedInstanceId: instanceId,
+      orientIndex: 0,
+      keepHint: true,
+    );
   }
 
   /// Поворачивает выбранную фигуру (следующая ориентация).
   void rotate() {
     if (state.solved || state.selectedPiece == null) return;
-    state = state.copyWith(orientIndex: state.orientIndex + 1);
+    state = state.copyWith(orientIndex: state.orientIndex + 1, keepHint: true);
   }
 
   /// Снимает выбор.
   void deselect() {
     if (state.selectedInstanceId == null) return;
-    state = state.copyWith(clearSelection: true);
+    state = state.copyWith(clearSelection: true, keepHint: true);
+  }
+
+  /// Выбирает следующую фигуру руки по кругу (Tab на клавиатуре).
+  void selectNext() {
+    if (state.solved || state.hand.isEmpty) return;
+    final idx = state.hand.indexWhere(
+      (p) => p.instanceId == state.selectedInstanceId,
+    );
+    selectPiece(state.hand[(idx + 1) % state.hand.length].instanceId);
   }
 
   /// Ставит выбранную фигуру с якорем `(r, c)` (если помещается в маску). Убирает
@@ -120,32 +135,41 @@ class PuzzleNotifier extends Notifier<PuzzleState> {
     );
   }
 
-  /// Подсказка: одно валидное размещение, покрывающее ещё пустую клетку маски
-  /// фигурой, которая есть в руке (или `null`, если подсказать нечего). Не
-  /// мутирует состояние — View подсвечивает результат.
+  /// Подсказка из настоящего решения ТЕКУЩЕЙ позиции (см. `puzzleHint`):
+  /// пока постановки игрока совпадают с эталоном уровня — следующая фигура
+  /// эталона, иначе первый ход решения, найденного решателем. Результат
+  /// кладётся в состояние ([PuzzleState.hintStatus]/`hintCells`/
+  /// `hintInstanceId`): `move` — подсветить клетки и фигуру руки; `deadEnd` —
+  /// позиция нерешаема, View просит отменить ход; `unknown` — решатель не
+  /// уложился в лимит. Возвращает клетки хода либо `null` (нет хода).
   List<Coord>? hint() {
     if (state.solved) return null;
-    final handShapes = state.hand.map((p) => p.shapeId).toSet();
-    // Первая пустая клетка маски (row-major).
-    final empties = [
-      for (final coord in state.mask)
-        if (!state.board[coord.r][coord.c].filled) coord,
-    ]..sort((a, b) => a.r != b.r ? a.r - b.r : a.c - b.c);
-    for (final target in empties) {
-      for (final shapeId in handShapes) {
-        for (final orient in puzzleOrientations(shapeId)) {
-          for (final o in orient) {
-            final ar = target.r - o.r;
-            final ac = target.c - o.c;
-            if (puzzleCanPlace(state.board, state.mask, orient, ar, ac)) {
-              return [for (final cell in orient) Coord(ar + cell.r, ac + cell.c)];
-            }
-          }
+    final result = puzzleHint(state.def, [
+      for (final p in state.placed)
+        PuzzlePlacement(shapeId: p.shapeId, cells: p.cells),
+    ]);
+    final move = result.move;
+    String? instanceId;
+    if (move != null) {
+      for (final p in state.hand) {
+        if (p.shapeId == move.shapeId) {
+          instanceId = p.instanceId;
+          break;
         }
       }
-      // Если первую пустую клетку нечем закрыть из руки — тупик; пробуем дальше.
     }
-    return null;
+    state = state.copyWith(
+      hintStatus: result.status,
+      hintCells: move?.cells ?? const [],
+      hintInstanceId: instanceId,
+    );
+    return move?.cells;
+  }
+
+  /// Убирает показанную подсказку.
+  void clearHint() {
+    if (state.hintStatus == PuzzleHintStatus.none) return;
+    state = state.copyWith();
   }
 
   // ── Внутреннее ──────────────────────────────────────────────────────────────

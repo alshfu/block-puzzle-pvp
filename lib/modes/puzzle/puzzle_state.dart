@@ -4,7 +4,9 @@
 ///   Снимок прохождения уровня, которым управляет [PuzzleNotifier]: текущий
 ///   уровень, поле, оставшаяся рука (ещё не поставленные фигуры с цветом),
 ///   стопка сделанных постановок (для undo), выбранная фигура и ориентация,
-///   число сделанных ходов и факт решения. Чистые query-методы ([activeCells],
+///   число сделанных ходов и факт решения, а также последняя подсказка
+///   ([hintStatus]/[hintCells]/[hintInstanceId]) — чтобы View мог показать и
+///   ход, и «тупик — отмени ход». Чистые query-методы ([activeCells],
 ///   [previewCells], [canPlaceAt]) держат View тонким. Без UI/IO/таймеров.
 ///
 /// Соответствие ROADMAP: § 9.1 (игровой режим «Силуэты»).
@@ -56,6 +58,15 @@ class PuzzleState {
   /// Итоговый счёт (на момент решения; до этого 0).
   final int score;
 
+  /// Исход последней подсказки (`none` — подсказки нет/сброшена ходом).
+  final PuzzleHintStatus hintStatus;
+
+  /// Клетки подсказанной постановки (пусто, если статус не `move`).
+  final List<Coord> hintCells;
+
+  /// Экземпляр руки, который подсказано поставить (или `null`).
+  final String? hintInstanceId;
+
   /// Создаёт снимок.
   const PuzzleState({
     required this.def,
@@ -67,9 +78,12 @@ class PuzzleState {
     required this.movesUsed,
     required this.solved,
     required this.score,
+    this.hintStatus = PuzzleHintStatus.none,
+    this.hintCells = const [],
+    this.hintInstanceId,
   });
 
-  /// Маска-цель уровня.
+  /// Маска-цель уровня (кешируется в [PuzzleDef], не пересобирается).
   Set<Coord> get mask => def.mask;
 
   /// Выбранная фигура руки (или `null`).
@@ -107,7 +121,9 @@ class PuzzleState {
   /// Есть ли что отменять.
   bool get canUndo => placed.isNotEmpty;
 
-  /// Копия с изменёнными полями.
+  /// Копия с изменёнными полями. Подсказка сохраняется, только если передан
+  /// [keepHint] (любое изменение позиции/руки её обесценивает) либо заданы
+  /// новые поля подсказки.
   PuzzleState copyWith({
     Board? board,
     List<HandPiece>? hand,
@@ -118,6 +134,10 @@ class PuzzleState {
     int? movesUsed,
     bool? solved,
     int? score,
+    bool keepHint = false,
+    PuzzleHintStatus? hintStatus,
+    List<Coord>? hintCells,
+    String? hintInstanceId,
   }) => PuzzleState(
     def: def,
     board: board ?? this.board,
@@ -130,5 +150,9 @@ class PuzzleState {
     movesUsed: movesUsed ?? this.movesUsed,
     solved: solved ?? this.solved,
     score: score ?? this.score,
+    hintStatus:
+        hintStatus ?? (keepHint ? this.hintStatus : PuzzleHintStatus.none),
+    hintCells: hintCells ?? (keepHint ? this.hintCells : const []),
+    hintInstanceId: hintInstanceId ?? (keepHint ? this.hintInstanceId : null),
   );
 }

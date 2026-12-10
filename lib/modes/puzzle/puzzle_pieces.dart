@@ -121,13 +121,25 @@ List<List<Coord>> shapeOrientations(
   return result;
 }
 
-/// Ориентации фигуры пазла по её [shapeId].
+/// Кеш ориентаций по умолчанию (поворот+отражение) — формы неизменны, а
+/// запрос идёт на каждый кадр призрака и в каждом узле решателя.
+final Map<String, List<List<Coord>>> _orientationCache = {};
+
+/// Ориентации фигуры пазла по её [shapeId]. Для режима по умолчанию
+/// (поворот и отражение разрешены) результат кешируется — список не менять.
 List<List<Coord>> puzzleOrientations(
   String shapeId, {
   bool rotation = true,
   bool flip = true,
-}) => shapeOrientations(
-  puzzleBaseShapes[shapeId]!,
-  rotation: rotation,
-  flip: flip,
-);
+}) {
+  if (rotation && flip) {
+    return _orientationCache[shapeId] ??= List.unmodifiable(
+      shapeOrientations(puzzleBaseShapes[shapeId]!),
+    );
+  }
+  return shapeOrientations(
+    puzzleBaseShapes[shapeId]!,
+    rotation: rotation,
+    flip: flip,
+  );
+}
