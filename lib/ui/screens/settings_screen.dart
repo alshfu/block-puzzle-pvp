@@ -327,32 +327,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         },
         onChanged: (v) => update(s.copyWith(defaultBlitzPreset: v)),
       ),
-    const SizedBox(height: 20),
-    _SectionLabel(text: tr('Бонусы'), theme: theme),
-    const SizedBox(height: 4),
-    if (ref.watch(profileControllerProvider).level >= 100)
-      _ToggleRow(
-        theme: theme,
-        label: tr('Зеркальный набор фигур'),
-        value: s.mirrorPiecesEnabled,
-        onChanged: (v) => update(s.copyWith(mirrorPiecesEnabled: v)),
-      )
-    else
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Icon(Icons.lock_outline, size: 16, color: theme.muted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                tr('Зеркальный набор фигур — откроется на 100-м уровне'),
-                style: TextStyle(color: theme.muted, fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-      ),
   ];
 
   /// Секция «Уведомления» (§ 11.2): мастер-тумблер + категории opt-in. Сама

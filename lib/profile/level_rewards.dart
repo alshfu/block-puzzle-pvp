@@ -55,7 +55,9 @@ LevelReward rewardForLevel(int level) => LevelReward(
   level: level,
   coins: _coinsForLevel(level),
   crystals: _crystalsForLevel(level),
-  unlock: level == 100 ? mirrorPiecesUnlock : null,
+  // Разблокировок за уровень сейчас нет: зеркальный набор применялся только
+  // в удалённом режиме, обещать награду, которая ничего не меняет, нельзя.
+  unlock: null,
 );
 
 /// Суммарная награда за переход с уровня [from] на [to] (`to > from`):

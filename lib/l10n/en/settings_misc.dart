@@ -46,9 +46,6 @@ const Map<String, String> enSettingsMisc = {
   'Задержка хода бота': 'Bot move delay',
   '{ms} мс': '{ms} ms',
   'Матч по умолчанию': 'Default match',
-  'Зеркальный набор фигур': 'Mirrored piece set',
-  'Зеркальный набор фигур — откроется на 100-м уровне':
-      'Mirrored piece set — unlocks at level 100',
 
   // --- Настройки: уведомления ---
   'Уведомления': 'Notifications',

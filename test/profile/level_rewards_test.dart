@@ -28,8 +28,8 @@ void main() {
       expect(rewardForLevel(100).crystals, 100);
     });
 
-    test('уровень 100 разблокирует зеркальный набор', () {
-      expect(rewardForLevel(100).unlock, mirrorPiecesUnlock);
+    test('разблокировок за уровень нет (зеркальный набор снят)', () {
+      expect(rewardForLevel(100).unlock, isNull);
       expect(rewardForLevel(99).unlock, isNull);
     });
   });
@@ -49,10 +49,10 @@ void main() {
       expect(r.unlocks, isEmpty);
     });
 
-    test('пересечение веха с кристаллами и unlock на 100', () {
+    test('пересечение вехи с кристаллами на 100', () {
       final r = rewardsForLevelUp(98, 100);
       expect(r.crystals, 100); // ровно 100-й уровень даёт 100
-      expect(r.unlocks, contains(mirrorPiecesUnlock));
+      expect(r.unlocks, isEmpty);
     });
   });
 }

@@ -21,7 +21,6 @@ const Map<String, String> enProfileStats = {
   'Максимальный уровень достигнут': 'Max level reached',
   '+{n} монет': '+{n} coins',
   '+{n} кристаллов': '+{n} crystals',
-  'зеркальный набор фигур': 'mirrored piece set',
   'До уровня {next}: {xp} XP': '{xp} XP to level {next}',
   'Награда: {reward}': 'Reward: {reward}',
 

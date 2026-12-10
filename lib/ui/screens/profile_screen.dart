@@ -259,7 +259,6 @@ class _NextRewardCard extends StatelessWidget {
     final parts = <String>[
       if (reward.coins > 0) tr('+{n} монет', {'n': reward.coins}),
       if (reward.crystals > 0) tr('+{n} кристаллов', {'n': reward.crystals}),
-      if (reward.unlock == mirrorPiecesUnlock) tr('зеркальный набор фигур'),
     ];
     return _wrap(
       context,
