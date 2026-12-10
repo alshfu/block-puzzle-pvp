@@ -155,6 +155,18 @@ class AuthController extends Notifier<AuthState> {
     );
   }
 
+  /// ID-токен вошедшего пользователя для проверки на сервере матчей.
+  /// `null` — Firebase недоступен, пользователь не вошёл или токен не выдан.
+  Future<String?> idToken() async {
+    if (!state.available) return null;
+    try {
+      return await FirebaseAuth.instance.currentUser?.getIdToken();
+    } catch (e, st) {
+      logSwallowed('auth.idToken', e, st);
+      return null;
+    }
+  }
+
   /// Инициализация `GoogleSignIn` идемпотентна — флаг защищает от повторной.
   static bool _googleSignInInitialized = false;
 

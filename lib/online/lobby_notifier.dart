@@ -12,8 +12,11 @@
 /// `OnlineMenuScreen`.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'online_auth.dart';
 import 'online_models.dart';
 import 'party_host.dart';
 import 'transport.dart';
@@ -45,7 +48,20 @@ class LobbyMatched extends LobbyState {
   /// сервера до раскатки SEC-2).
   final String? token;
 
-  const LobbyMatched(this.roomId, this.opponent, {this.token});
+  /// Мой профиль, каким его видит сервер (после проверки личности id может
+  /// отличаться от локального). `null` у старого сервера.
+  final OnlineProfile? me;
+
+  /// Пойдёт ли матч в рейтинг; `null`, если сервер не сообщил.
+  final bool? rated;
+
+  const LobbyMatched(
+    this.roomId,
+    this.opponent, {
+    this.token,
+    this.me,
+    this.rated,
+  });
 }
 
 /// Ждали слишком долго — предлагаем игру с ботом локально.
@@ -78,7 +94,16 @@ class LobbyNotifier extends Notifier<LobbyState> {
     transport.incoming.listen(_onMessage);
     transport.status.listen((s) {
       if (s == TransportStatus.open) {
-        transport.send({'type': 'queue', 'profile': me.toJson()});
+        // Подтверждение личности необязательно: без него сервер считает
+        // игрока гостем (или отказывает, если так настроен).
+        unawaited(
+          ref.read(onlineAuthSourceProvider)().then((auth) {
+            if (!identical(_transport, transport)) return;
+            transport.send(
+              withOnlineAuth({'type': 'queue', 'profile': me.toJson()}, auth),
+            );
+          }),
+        );
       } else if (s == TransportStatus.closed &&
           identical(_transport, transport) &&
           (state is LobbyIdle || state is LobbyQueued)) {
@@ -114,12 +139,24 @@ class LobbyNotifier extends Notifier<LobbyState> {
           msg['roomId'] as String,
           OnlineProfile.fromJson(msg['opponent'] as Map<String, dynamic>),
           token: msg['token'] as String?,
+          me: _profileOrNull(msg['you']),
+          rated: msg['rated'] as bool?,
         );
       case 'bot_fallback':
         state = const LobbyBotFallback();
       case 'error':
         state = LobbyError(msg['reason'] as String? ?? 'ошибка');
     }
+  }
+}
+
+/// Разбирает необязательный профиль из сообщения сервера.
+OnlineProfile? _profileOrNull(Object? raw) {
+  if (raw is! Map<String, dynamic>) return null;
+  try {
+    return OnlineProfile.fromJson(raw);
+  } catch (_) {
+    return null;
   }
 }
 

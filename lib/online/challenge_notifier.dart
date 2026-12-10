@@ -17,6 +17,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'online_auth.dart';
 import 'online_models.dart';
 import 'party_host.dart';
 import 'transport.dart';
@@ -56,7 +57,21 @@ class ChallengeMatched extends ChallengeState {
   final String roomId;
   final OnlineProfile opponent;
   final String? token;
-  const ChallengeMatched(this.roomId, this.opponent, {this.token});
+
+  /// Мой профиль, каким его видит сервер (после проверки личности id может
+  /// отличаться от локального). `null` у старого сервера.
+  final OnlineProfile? me;
+
+  /// Пойдёт ли матч в рейтинг; `null`, если сервер не сообщил.
+  final bool? rated;
+
+  const ChallengeMatched(
+    this.roomId,
+    this.opponent, {
+    this.token,
+    this.me,
+    this.rated,
+  });
 }
 
 /// Ошибка (нет связи, отклонён ключ ведущего, очередь переполнена).
@@ -126,7 +141,12 @@ class ChallengeNotifier extends Notifier<ChallengeState> {
     transport.status.listen((s) {
       if (!identical(_transport, transport)) return;
       if (s == TransportStatus.open) {
-        transport.send(hello);
+        unawaited(
+          ref.read(onlineAuthSourceProvider)().then((auth) {
+            if (!identical(_transport, transport)) return;
+            transport.send(withOnlineAuth(hello, auth));
+          }),
+        );
       } else if (s == TransportStatus.closed) {
         _onClosed();
       }
@@ -165,6 +185,8 @@ class ChallengeNotifier extends Notifier<ChallengeState> {
           msg['roomId'] as String,
           OnlineProfile.fromJson(msg['opponent'] as Map<String, dynamic>),
           token: msg['token'] as String?,
+          me: _profileOrNull(msg['you']),
+          rated: msg['rated'] as bool?,
         );
       case 'error':
         // Отклонённый ключ бессмысленно повторять — снимаем авто-переподключение.
@@ -179,3 +201,13 @@ class ChallengeNotifier extends Notifier<ChallengeState> {
 final challengeProvider = NotifierProvider<ChallengeNotifier, ChallengeState>(
   ChallengeNotifier.new,
 );
+
+/// Разбирает необязательный профиль из сообщения сервера.
+OnlineProfile? _profileOrNull(Object? raw) {
+  if (raw is! Map<String, dynamic>) return null;
+  try {
+    return OnlineProfile.fromJson(raw);
+  } catch (_) {
+    return null;
+  }
+}
