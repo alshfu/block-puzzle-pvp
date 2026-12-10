@@ -63,6 +63,11 @@ function ffmpegArgs(rtmpUrl: string): string[] {
     "libx264",
     "-preset",
     "veryfast",
+    // Захват вкладки даёт переменный fps и произвольный (в т.ч. нечётный)
+    // размер кадра: libx264+yuv420p требует чётные стороны, а YouTube —
+    // стабильный fps и ключевой кадр не реже раза в 4 c (здесь каждые 2 c).
+    "-vf",
+    "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2",
     "-pix_fmt",
     "yuv420p",
     "-b:v",
