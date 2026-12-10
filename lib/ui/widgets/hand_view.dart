@@ -13,6 +13,7 @@ library;
 import 'package:block_duel/core/core.dart';
 import 'package:flutter/material.dart';
 
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import 'mini_piece.dart';
 
@@ -117,7 +118,7 @@ class _HandSlot extends StatelessWidget {
       button: true,
       enabled: interactive,
       selected: selected,
-      label: selected ? 'Фигура выбрана, тап — повернуть' : 'Фигура',
+      label: selected ? tr('Фигура выбрана, нажми — повернуть') : tr('Фигура'),
       child: Opacity(
         opacity: interactive ? 1 : 0.55,
         // Выбор читается тремя сигналами сразу (рамка, подкраска, подъём) —

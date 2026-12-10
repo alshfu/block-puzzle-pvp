@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../../l10n/tr.dart';
 import '../../../online/online_models.dart';
 import '../../decor/mascot.dart';
 import '../../design_tokens.dart';
@@ -47,8 +48,8 @@ class OpponentLeftBanner extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 secs == null
-                    ? 'Соперник отключился, ждём…'
-                    : 'Соперник отключился, ждём $secs с…',
+                    ? tr('Соперник отключился, ждём…')
+                    : tr('Соперник отключился, ждём {secs} с…', {'secs': secs}),
                 style: TextStyle(
                   color: theme.ink,
                   fontSize: 13,
@@ -94,7 +95,7 @@ class OnlineGameOverOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final draw = result.winner < 0;
     final won = !draw && result.winner == you;
-    final title = draw ? 'Ничья' : (won ? 'Победа!' : 'Поражение');
+    final title = draw ? tr('Ничья') : (won ? tr('Победа!') : tr('Поражение'));
 
     return ColoredBox(
       color: Colors.black.withValues(alpha: 0.6),
@@ -130,7 +131,10 @@ class OnlineGameOverOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'счёт ${result.scores[0]} : ${result.scores[1]}',
+                tr('счёт {a} : {b}', {
+                  'a': result.scores[0],
+                  'b': result.scores[1],
+                }),
                 style: TextStyle(
                   color: theme.muted,
                   fontSize: 15,
@@ -139,7 +143,7 @@ class OnlineGameOverOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'рейтинг обновлён',
+                tr('рейтинг обновлён'),
                 style: TextStyle(color: theme.muted, fontSize: 11),
               ),
               const SizedBox(height: 20),
@@ -157,7 +161,7 @@ class OnlineGameOverOverlay extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'Соперник хочет реванш',
+                    tr('Соперник хочет реванш'),
                     style: TextStyle(color: theme.good, fontSize: 12),
                   ),
                 ),
@@ -167,7 +171,7 @@ class OnlineGameOverOverlay extends StatelessWidget {
                   _Btn(
                     theme: theme,
                     icon: rematchYours ? Icons.hourglass_empty : Icons.refresh,
-                    label: rematchYours ? 'Ждём…' : 'Реванш',
+                    label: rematchYours ? tr('Ждём…') : tr('Реванш'),
                     primary: !rematchYours,
                     onTap: onToggleRematch,
                   ),
@@ -175,7 +179,7 @@ class OnlineGameOverOverlay extends StatelessWidget {
                   _Btn(
                     theme: theme,
                     icon: Icons.arrow_back,
-                    label: 'Меню',
+                    label: tr('Меню'),
                     onTap: onMenu,
                   ),
                 ],

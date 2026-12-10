@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/tr.dart';
 import '../../shop/powerups.dart';
 import '../design_tokens.dart';
 import '../icons/game_icons.dart';
@@ -89,12 +90,15 @@ class _PuButton extends StatelessWidget {
     final onAccent = theme.kind == Brightness.dark ? theme.bg : Colors.white;
     final radius = BorderRadius.circular(theme.btnRadius);
     return Tooltip(
-      message: '${def.name} — ${def.hint}',
+      message: '${tr(def.name)} — ${tr(def.hint)}',
       child: Semantics(
         button: true,
         enabled: enabled,
         selected: isActive,
-        label: '${def.name}, осталось $count',
+        label: tr('{name}, осталось {count}', {
+          'name': tr(def.name),
+          'count': count,
+        }),
         child: Opacity(
           opacity: dim ? 0.45 : 1,
           child: AnimatedContainer(

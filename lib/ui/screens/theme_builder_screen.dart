@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import '../theme/custom_theme.dart';
 import '../theme/custom_themes_controller.dart';
@@ -74,7 +75,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
       _isNew = false;
     } else {
       final id = ref.read(customThemesControllerProvider.notifier).nextId();
-      _draft = CustomTheme.fromBase(id, 'Моя тема', ThemeId.neutral);
+      _draft = CustomTheme.fromBase(id, tr('Моя тема'), ThemeId.neutral);
       _isNew = true;
     }
   }
@@ -119,7 +120,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
     final preview = _draft.toTokens();
 
     return ScreenScaffold(
-      title: 'Конструктор тем',
+      title: tr('Конструктор тем'),
       theme: theme,
       onBack: () => context.go('/settings'),
       children: [
@@ -130,11 +131,12 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
         TextFormField(
           initialValue: _draft.label,
           onChanged: (v) => setState(
-            () => _draft = _draft.copyWith(label: v.isEmpty ? 'Моя тема' : v),
+            () =>
+                _draft = _draft.copyWith(label: v.isEmpty ? tr('Моя тема') : v),
           ),
           style: TextStyle(color: theme.ink),
           decoration: InputDecoration(
-            labelText: 'Название темы',
+            labelText: tr('Название темы'),
             labelStyle: TextStyle(color: theme.muted),
             filled: true,
             fillColor: theme.panel,
@@ -151,7 +153,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
         const SizedBox(height: 14),
         // Базовый пресет (шрифты/радиусы).
         Text(
-          'ОСНОВА (ШРИФТ И ФОРМА)',
+          tr('ОСНОВА (ШРИФТ И ФОРМА)'),
           style: TextStyle(
             color: theme.muted,
             fontSize: 12,
@@ -165,7 +167,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
           children: [
             for (final id in themeOrder)
               ChoiceChip(
-                label: Text(blockDuelThemes[id]!.label),
+                label: Text(tr(blockDuelThemes[id]!.label)),
                 labelStyle: TextStyle(
                   color: _draft.base == id ? theme.onAccent : theme.ink,
                   fontWeight: FontWeight.w600,
@@ -185,7 +187,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
         const SizedBox(height: 14),
         // Выбор редактируемого поля.
         Text(
-          'ЦВЕТА',
+          tr('ЦВЕТА'),
           style: TextStyle(
             color: theme.muted,
             fontSize: 12,
@@ -201,7 +203,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
             for (final f in _Field.values)
               _FieldChip(
                 theme: theme,
-                label: _labels[f]!,
+                label: tr(_labels[f]!),
                 color: Color(_fieldValue(f)),
                 selected: _selected == f,
                 onTap: () => setState(() => _selected = f),
@@ -230,7 +232,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
             context.go('/settings');
           },
           icon: const Icon(Icons.check),
-          label: const Text('Сохранить и надеть'),
+          label: Text(tr('Сохранить и надеть')),
           style: FilledButton.styleFrom(
             backgroundColor: theme.p0,
             foregroundColor: theme.onAccent,
@@ -247,7 +249,7 @@ class _ThemeBuilderScreenState extends ConsumerState<ThemeBuilderScreen> {
               context.go('/settings');
             },
             icon: const Icon(Icons.delete_outline),
-            label: const Text('Удалить тему'),
+            label: Text(tr('Удалить тему')),
             style: OutlinedButton.styleFrom(
               foregroundColor: theme.bad,
               side: BorderSide(color: theme.line),
@@ -331,7 +333,7 @@ class _Preview extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tokens.label,
+                  tr(tokens.label),
                   style: TextStyle(
                     color: tokens.ink,
                     fontWeight: FontWeight.w800,
@@ -341,7 +343,7 @@ class _Preview extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'превью темы',
+                  tr('превью темы'),
                   style: TextStyle(color: tokens.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 10),
@@ -355,7 +357,7 @@ class _Preview extends StatelessWidget {
                     borderRadius: BorderRadius.circular(tokens.btnRadius),
                   ),
                   child: Text(
-                    'Кнопка',
+                    tr('Кнопка'),
                     style: TextStyle(
                       color: tokens.onAccent,
                       fontWeight: FontWeight.w700,
@@ -392,7 +394,7 @@ class _FieldChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Цвет: $label',
+      label: tr('Цвет: {label}', {'label': label}),
       child: InkWell(
         borderRadius: BorderRadius.circular(theme.btnRadius),
         onTap: onTap,
@@ -450,7 +452,9 @@ class _Swatch extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Цвет #${color.toARGB32().toRadixString(16).substring(2)}',
+      label: tr('Цвет #{hex}', {
+        'hex': color.toARGB32().toRadixString(16).substring(2),
+      }),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,

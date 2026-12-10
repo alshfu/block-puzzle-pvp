@@ -17,6 +17,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../achievements/achievement.dart';
 import '../../achievements/stats_controller.dart';
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import '../widgets/screen_scaffold.dart';
 
@@ -43,82 +44,90 @@ class StatsScreen extends ConsumerWidget {
     final offlineWinrate = s.games == 0 ? 0 : (s.wins * 100 / s.games).round();
 
     final themes = s.onlineThemesPlayed
-        .map((t) => _themeTitles[t] ?? t)
+        .map((t) => tr(_themeTitles[t] ?? t))
         .join(', ');
 
     return ScreenScaffold(
-      title: 'Статистика',
+      title: tr('Статистика'),
       theme: theme,
       onBack: () => context.go('/profile'),
       children: [
         if (s.onlineGames == 0)
           _Hint(
             theme: theme,
-            text:
-                'Сыграй онлайн-матч, чтобы здесь появилась статистика PvP и '
-                'начали открываться соответствующие достижения.',
+            text: tr(
+              'Сыграй онлайн-матч, чтобы здесь появилась статистика PvP и '
+              'начали открываться соответствующие достижения.',
+            ),
           ),
         _Section(
           theme: theme,
           icon: Icons.public,
-          title: 'Онлайн — сводка',
+          title: tr('Онлайн — сводка'),
           rows: [
-            ('Матчей сыграно', '${s.onlineGames}'),
-            ('Побед', '${s.onlineWins}'),
-            ('Поражений', '${s.onlineLosses}'),
-            ('Ничьих', '${s.onlineDraws}'),
-            ('Винрейт', '$onlineWinrate%'),
+            (tr('Матчей сыграно'), '${s.onlineGames}'),
+            (tr('Побед'), '${s.onlineWins}'),
+            (tr('Поражений'), '${s.onlineLosses}'),
+            (tr('Ничьих'), '${s.onlineDraws}'),
+            (tr('Винрейт'), '$onlineWinrate%'),
           ],
         ),
         _Section(
           theme: theme,
           icon: Icons.local_fire_department,
-          title: 'Онлайн — серии',
+          title: tr('Онлайн — серии'),
           rows: [
-            ('Текущая серия побед', '${s.onlineCurrentWinStreak}'),
-            ('Лучшая серия побед', '${s.onlineBestWinStreak}'),
-            ('Серия без поражений', '${s.onlineCurrentNoLossStreak}'),
-            ('Лучшая без поражений', '${s.onlineBestNoLossStreak}'),
-            ('Дней подряд', '${s.onlineConsecutiveDays}'),
-            ('Макс. дней подряд', '${s.onlineMaxConsecutiveDays}'),
-            ('Серия реваншей', '${s.onlineMaxRematchWinStreak}'),
+            (tr('Текущая серия побед'), '${s.onlineCurrentWinStreak}'),
+            (tr('Лучшая серия побед'), '${s.onlineBestWinStreak}'),
+            (tr('Серия без поражений'), '${s.onlineCurrentNoLossStreak}'),
+            (tr('Лучшая без поражений'), '${s.onlineBestNoLossStreak}'),
+            (tr('Дней подряд'), '${s.onlineConsecutiveDays}'),
+            (tr('Макс. дней подряд'), '${s.onlineMaxConsecutiveDays}'),
+            (tr('Серия реваншей'), '${s.onlineMaxRematchWinStreak}'),
           ],
         ),
         _Section(
           theme: theme,
           icon: Icons.emoji_events_outlined,
-          title: 'Онлайн — достижения в матчах',
+          title: tr('Онлайн — достижения в матчах'),
           rows: [
-            ('Очищено линий/боксов', '${s.onlineTotalClears}'),
-            ('Perfect-очисток', '${s.onlineTotalPerfects}'),
-            ('Лучшее комбо', '×${s.onlineBestCombo}'),
-            ('Лучшая мульти-очистка', '×${s.onlineMaxMultiClear}'),
-            ('Самый долгий матч', '${s.onlineLongestMatchTurns} ходов'),
+            (tr('Очищено линий/боксов'), '${s.onlineTotalClears}'),
+            (tr('Perfect-очисток'), '${s.onlineTotalPerfects}'),
+            (tr('Лучшее комбо'), '×${s.onlineBestCombo}'),
+            (tr('Лучшая мульти-очистка'), '×${s.onlineMaxMultiClear}'),
+            (
+              tr('Самый долгий матч'),
+              '${s.onlineLongestMatchTurns} '
+                  '${plural(s.onlineLongestMatchTurns, one: 'ход', few: 'хода', many: 'ходов')}',
+            ),
           ],
         ),
         _Section(
           theme: theme,
           icon: Icons.handshake_outlined,
-          title: 'Онлайн — соперники',
+          title: tr('Онлайн — соперники'),
           rows: [
-            ('Уникальных соперников', '${s.onlineUniqueOpponents}'),
-            ('Больше всего матчей с одним', '${s.onlineMostVsSingleOpponent}'),
-            ('Тем сыграно', '${s.onlineThemesPlayed.length} / 3'),
-            if (themes.isNotEmpty) ('Темы', themes),
+            (tr('Уникальных соперников'), '${s.onlineUniqueOpponents}'),
+            (
+              tr('Больше всего матчей с одним'),
+              '${s.onlineMostVsSingleOpponent}',
+            ),
+            (tr('Тем сыграно'), '${s.onlineThemesPlayed.length} / 3'),
+            if (themes.isNotEmpty) (tr('Темы'), themes),
           ],
         ),
         _Section(
           theme: theme,
           icon: Icons.sports_esports_outlined,
-          title: 'Офлайн — сводка',
+          title: tr('Офлайн — сводка'),
           rows: [
-            ('Партий', '${s.games}'),
-            ('Побед', '${s.wins}'),
-            ('Винрейт', '$offlineWinrate%'),
-            ('Рекорд за партию', '${s.bestScore}'),
-            ('Лучшая мульти-очистка', '×${s.maxMultiClear}'),
-            ('Очищено линий/боксов', '${s.totalClears}'),
-            ('Лучшая серия побед', '${s.bestWinStreak}'),
+            (tr('Партий'), '${s.games}'),
+            (tr('Побед'), '${s.wins}'),
+            (tr('Винрейт'), '$offlineWinrate%'),
+            (tr('Рекорд за партию'), '${s.bestScore}'),
+            (tr('Лучшая мульти-очистка'), '×${s.maxMultiClear}'),
+            (tr('Очищено линий/боксов'), '${s.totalClears}'),
+            (tr('Лучшая серия побед'), '${s.bestWinStreak}'),
           ],
         ),
         if (s.onlineOpponents.isNotEmpty)
@@ -267,14 +276,19 @@ class _TopOpponents extends StatelessWidget {
         (
           e.value.nick.isNotEmpty
               ? e.value.nick
-              : 'Соперник ${e.key.length > 6 ? e.key.substring(0, 6) : e.key}',
-          '${e.value.count} матч., ${e.value.wins} поб.',
+              : tr('Соперник {id}', {
+                  'id': e.key.length > 6 ? e.key.substring(0, 6) : e.key,
+                }),
+          tr('{count} матч., {wins} поб.', {
+            'count': e.value.count,
+            'wins': e.value.wins,
+          }),
         ),
     ];
     return _Section(
       theme: theme,
       icon: Icons.people_outline,
-      title: 'Частые соперники',
+      title: tr('Частые соперники'),
       rows: rows,
     );
   }

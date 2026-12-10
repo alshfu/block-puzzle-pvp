@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 
 /// Панель управления выбранной фигурой.
@@ -42,7 +43,7 @@ class PieceControls extends StatelessWidget {
     required this.canRotate,
     required this.onRotate,
     required this.onDeselect,
-    this.hint = 'Выбери фигуру и тапни по доске, чтобы поставить',
+    this.hint = 'Выбери фигуру и нажми на доску, чтобы поставить',
   });
 
   @override
@@ -52,7 +53,7 @@ class PieceControls extends StatelessWidget {
         height: 42,
         child: Center(
           child: Text(
-            hint,
+            tr(hint),
             textAlign: TextAlign.center,
             style: TextStyle(color: theme.muted, fontSize: 13),
           ),
@@ -67,7 +68,7 @@ class PieceControls extends StatelessWidget {
           _Btn(
             theme: theme,
             icon: Icons.rotate_right_rounded,
-            label: 'Повернуть',
+            label: tr('Повернуть'),
             primary: true,
             onTap: canRotate ? onRotate : null,
           ),
@@ -75,7 +76,7 @@ class PieceControls extends StatelessWidget {
           _Btn(
             theme: theme,
             icon: Icons.close_rounded,
-            label: 'Снять',
+            label: tr('Снять'),
             onTap: onDeselect,
           ),
         ],

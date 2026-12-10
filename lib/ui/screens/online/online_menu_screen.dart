@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../l10n/tr.dart';
 import '../../../online/lobby_notifier.dart';
 import '../../../online/online_models.dart';
 import '../../../profile/profile_controller.dart';
@@ -50,7 +51,7 @@ class OnlineMenuScreen extends ConsumerWidget {
     });
 
     return ScreenScaffold(
-      title: 'Онлайн',
+      title: tr('Онлайн'),
       theme: tokens,
       onBack: () {
         ref.read(lobbyProvider.notifier).cancel();
@@ -59,7 +60,9 @@ class OnlineMenuScreen extends ConsumerWidget {
       children: [
         const SizedBox(height: 4),
         Text(
-          'Рейтинговая дуэль 1 на 1 — соперник подбирается по рейтингу ELO.',
+          tr(
+            'Рейтинговая дуэль 1 на 1 — соперник подбирается по рейтингу ELO.',
+          ),
           style: TextStyle(color: tokens.muted, fontSize: 13, height: 1.4),
         ),
         const SizedBox(height: 16),
@@ -90,7 +93,7 @@ class _LobbyBody extends ConsumerWidget {
     return switch (lobby) {
       LobbyIdle() || LobbyMatched() => _BigButton(
         tokens: tokens,
-        label: 'Найти соперника',
+        label: tr('Найти соперника'),
         icon: Icons.sports_esports_outlined,
         buttonKey: const Key('online-find'),
         onTap: startQueue,
@@ -107,7 +110,7 @@ class _LobbyBody extends ConsumerWidget {
             CircularProgressIndicator(color: tokens.p0),
             const SizedBox(height: 16),
             Text(
-              'Поиск соперника…',
+              tr('Поиск соперника…'),
               style: TextStyle(
                 color: tokens.ink,
                 fontSize: 16,
@@ -116,7 +119,10 @@ class _LobbyBody extends ConsumerWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'позиция $position · ждём $waitedSec с',
+              tr('позиция {position} · ждём {sec} с', {
+                'position': position,
+                'sec': waitedSec,
+              }),
               style: TextStyle(
                 color: tokens.muted,
                 fontSize: 13,
@@ -126,7 +132,7 @@ class _LobbyBody extends ConsumerWidget {
             const SizedBox(height: 16),
             _BigButton(
               tokens: tokens,
-              label: 'Отмена',
+              label: tr('Отмена'),
               ghost: true,
               onTap: notifier.cancel,
             ),
@@ -136,13 +142,13 @@ class _LobbyBody extends ConsumerWidget {
       LobbyBotFallback() => Column(
         children: [
           Text(
-            'Соперник не найден — играем с ботом.',
+            tr('Соперник не найден — играем с ботом.'),
             style: TextStyle(color: tokens.muted, fontSize: 14),
           ),
           const SizedBox(height: 12),
           _BigButton(
             tokens: tokens,
-            label: 'Играть с ботом',
+            label: tr('Играть с ботом'),
             icon: Icons.smart_toy_outlined,
             onTap: () => context.go('/game/bot'),
           ),
@@ -151,11 +157,11 @@ class _LobbyBody extends ConsumerWidget {
       LobbyError(:final reason) => Column(
         children: [
           Text(
-            'Ошибка: $reason',
+            tr('Ошибка: {reason}', {'reason': tr(reason)}),
             style: TextStyle(color: tokens.bad, fontSize: 14),
           ),
           const SizedBox(height: 12),
-          _BigButton(tokens: tokens, label: 'Повторить', onTap: startQueue),
+          _BigButton(tokens: tokens, label: tr('Повторить'), onTap: startQueue),
         ],
       ),
     };
@@ -170,7 +176,7 @@ class _LeaderboardLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _BigButton(
     tokens: tokens,
-    label: 'Таблица лидеров',
+    label: tr('Таблица лидеров'),
     icon: Icons.emoji_events_outlined,
     ghost: true,
     onTap: () => context.go('/leaderboard'),

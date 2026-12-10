@@ -22,6 +22,7 @@ import '../../feedback/rating_controller.dart';
 import '../../feedback/review_service.dart';
 import '../../game/saved_game.dart';
 import '../../game/saved_game_store.dart';
+import '../../l10n/tr.dart';
 import '../../pilot/developer.dart';
 import '../../platform/build_flags.dart';
 import '../../platform/window_service.dart';
@@ -99,9 +100,12 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         backgroundColor: theme.panel,
-        title: Text('Нравится BlockDuel?', style: TextStyle(color: theme.ink)),
+        title: Text(
+          tr('Нравится BlockDuel?'),
+          style: TextStyle(color: theme.ink),
+        ),
         content: Text(
-          'Оценка в магазине приложений помогает проекту развиваться.',
+          tr('Оценка в магазине приложений помогает проекту развиваться.'),
           style: TextStyle(color: theme.muted),
         ),
         actions: [
@@ -110,14 +114,17 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               ctrl.markDismissed();
               Navigator.of(ctx).pop();
             },
-            child: Text('Не предлагать', style: TextStyle(color: theme.muted)),
+            child: Text(
+              tr('Не предлагать'),
+              style: TextStyle(color: theme.muted),
+            ),
           ),
           TextButton(
             onPressed: () {
               ctrl.snooze();
               Navigator.of(ctx).pop();
             },
-            child: Text('Позже', style: TextStyle(color: theme.ink)),
+            child: Text(tr('Позже'), style: TextStyle(color: theme.ink)),
           ),
           FilledButton(
             onPressed: () {
@@ -126,7 +133,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               Navigator.of(ctx).pop();
             },
             style: FilledButton.styleFrom(backgroundColor: theme.p0),
-            child: const Text('Оценить'),
+            child: Text(tr('Оценить')),
           ),
         ],
       ),
@@ -148,7 +155,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(dev ? 'Режим разработчика выключен' : 'Pilot включён'),
+        content: Text(
+          dev ? tr('Режим разработчика выключен') : tr('Pilot включён'),
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -221,7 +230,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                     const Logo(),
                                     const SizedBox(height: 12),
                                     Text(
-                                      'дуэль на поле 9×9 · ставь, очищай, побеждай',
+                                      tr(
+                                        'дуэль на поле 9×9 · ставь, очищай, побеждай',
+                                      ),
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: tokens.muted,
@@ -331,7 +342,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                   const Logo(),
                                   const SizedBox(height: 14),
                                   Text(
-                                    'дуэль на поле 9×9 · ставь, очищай, побеждай',
+                                    tr(
+                                      'дуэль на поле 9×9 · ставь, очищай, побеждай',
+                                    ),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: tokens.muted,
@@ -445,7 +458,7 @@ class _TopBar extends ConsumerWidget {
                     ),
                   ),
                   Text(
-                    'ур. ${profile.level}',
+                    tr('ур. {level}', {'level': profile.level}),
                     style: TextStyle(color: tokens.muted, fontSize: 11),
                   ),
                 ],
@@ -477,7 +490,7 @@ class _TopBar extends ConsumerWidget {
         _IconChip(
           tokens: tokens,
           icon: Icons.settings_outlined,
-          tooltip: 'Настройки',
+          tooltip: tr('Настройки'),
           onTap: () => context.go('/settings'),
         ),
       ],
@@ -535,7 +548,11 @@ class _Actions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!modeOpen) {
-      return _HeroButton(tokens: tokens, label: 'Играть', onTap: onOpenModes);
+      return _HeroButton(
+        tokens: tokens,
+        label: tr('Играть'),
+        onTap: onOpenModes,
+      );
     }
     // Группы режимов: (заголовок, [(режим, название, подпись)]).
     const groups = <(String, List<(GameMode, String, String)>)>[
@@ -577,15 +594,15 @@ class _Actions extends StatelessWidget {
     return Column(
       children: [
         for (final (title, modes) in groups) ...[
-          _SectionLabel(tokens: tokens, text: title),
+          _SectionLabel(tokens: tokens, text: tr(title)),
           for (final (mode, name, sub) in modes)
             // «Авто-шоу» — инструмент эфира, в Steam-сборке скрыт.
             if (mode != GameMode.showcase || showsShowcaseMode)
               _ModeButton(
                 tokens: tokens,
                 icon: modeIcon(mode.name),
-                title: name,
-                sub: sub,
+                title: tr(name),
+                sub: tr(sub),
                 primary: mode == GameMode.bot,
                 onTap: () => onStart(mode),
               ),
@@ -594,7 +611,7 @@ class _Actions extends StatelessWidget {
           TextButton.icon(
             onPressed: onBack,
             icon: Icon(Icons.arrow_back, size: 18, color: tokens.muted),
-            label: Text('Назад', style: TextStyle(color: tokens.muted)),
+            label: Text(tr('Назад'), style: TextStyle(color: tokens.muted)),
           ),
       ],
     );
@@ -865,13 +882,18 @@ class _QuickLinks extends StatelessWidget {
         );
     return Row(
       children: [
-        tile('online', Icons.public, 'Онлайн', '/online'),
-        tile('quests', Icons.flag_outlined, 'Квесты', '/quests'),
-        tile('season', Icons.workspace_premium_outlined, 'Сезон', '/season'),
+        tile('online', Icons.public, tr('Онлайн'), '/online'),
+        tile('quests', Icons.flag_outlined, tr('Квесты'), '/quests'),
+        tile(
+          'season',
+          Icons.workspace_premium_outlined,
+          tr('Сезон'),
+          '/season',
+        ),
         tile(
           'achievements',
           Icons.emoji_events_outlined,
-          'Награды',
+          tr('Награды'),
           '/achievements',
         ),
       ],
@@ -910,7 +932,7 @@ class _ResumeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Продолжить партию',
+                  tr('Продолжить партию'),
                   style: TextStyle(
                     color: tokens.ink,
                     fontSize: 14,
@@ -918,7 +940,10 @@ class _ResumeCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${_modeTitle(saved.mode.name)} · счёт $scoreText',
+                  tr('{mode} · счёт {score}', {
+                    'mode': tr(_modeTitle(saved.mode.name)),
+                    'score': scoreText,
+                  }),
                   style: TextStyle(color: tokens.muted, fontSize: 12),
                 ),
               ],
@@ -927,12 +952,12 @@ class _ResumeCard extends StatelessWidget {
           IconButton(
             onPressed: onResume,
             icon: Icon(Icons.play_arrow, color: tokens.p0),
-            tooltip: 'Продолжить',
+            tooltip: tr('Продолжить'),
           ),
           IconButton(
             onPressed: onDiscard,
             icon: Icon(Icons.close, color: tokens.muted),
-            tooltip: 'Сбросить',
+            tooltip: tr('Сбросить'),
           ),
         ],
       ),
@@ -992,7 +1017,7 @@ class _QuitButton extends ConsumerWidget {
         onPressed: window.quit,
         icon: Icon(Icons.power_settings_new, size: 16, color: tokens.muted),
         label: Text(
-          'Выйти из игры',
+          tr('Выйти из игры'),
           style: TextStyle(color: tokens.muted, fontSize: 13),
         ),
       ),

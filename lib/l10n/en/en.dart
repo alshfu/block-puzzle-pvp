@@ -11,7 +11,12 @@
 library;
 
 import 'common.dart';
+import 'menu_setup.dart';
 import 'modes.dart';
+import 'online_ui.dart';
+import 'profile_stats.dart';
+import 'themes.dart';
+import 'widgets.dart';
 
 /// Полный английский словарь. Одинаковый ключ в двух частях — ошибка
 /// (ловит тест `test/l10n/dictionary_test.dart`).
@@ -20,4 +25,12 @@ final Map<String, String> enTranslations = {
 };
 
 /// Части словаря по областям (для теста на дубли ключей).
-const List<Map<String, String>> enParts = [enCommon, enModes];
+const List<Map<String, String>> enParts = [
+  enCommon,
+  enModes,
+  enMenuSetup,
+  enProfileStats,
+  enOnlineUi,
+  enWidgets,
+  enThemes,
+];

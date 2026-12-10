@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../achievements/stats_controller.dart';
+import '../../l10n/tr.dart';
 import '../../profile/level_rewards.dart';
 import '../../profile/profile_controller.dart';
 import '../design_tokens.dart';
@@ -39,7 +40,7 @@ class ProfileScreen extends ConsumerWidget {
         : (profile.xpInLevel / profile.xpForNextLevel).clamp(0.0, 1.0);
 
     return ScreenScaffold(
-      title: 'Профиль',
+      title: tr('Профиль'),
       theme: theme,
       onBack: () => context.go('/'),
       children: [
@@ -63,7 +64,10 @@ class ProfileScreen extends ConsumerWidget {
         const SizedBox(height: 10),
         Center(
           child: Text(
-            '${profile.nick} · ур. ${profile.level}',
+            tr('{nick} · ур. {level}', {
+              'nick': profile.nick,
+              'level': profile.level,
+            }),
             style: TextStyle(
               color: theme.ink,
               fontSize: 18,
@@ -93,7 +97,7 @@ class ProfileScreen extends ConsumerWidget {
           onFieldSubmitted: ctrl.setNick,
           style: TextStyle(color: theme.ink),
           decoration: InputDecoration(
-            labelText: 'Ник',
+            labelText: tr('Ник'),
             labelStyle: TextStyle(color: theme.muted),
             filled: true,
             fillColor: theme.panel,
@@ -111,16 +115,16 @@ class ProfileScreen extends ConsumerWidget {
         _StatPanel(
           theme: theme,
           rows: [
-            ('Уровень', '${profile.level}'),
-            ('Монеты', '${profile.coins}'),
-            ('Партий', '${stats.games}'),
-            ('Побед', '${stats.wins}'),
-            ('Винрейт', '$winrate%'),
-            ('Рекорд за партию', '${stats.bestScore}'),
-            ('Лучшая мульти-очистка', '×${stats.maxMultiClear}'),
-            ('Очищено линий/боксов', '${stats.totalClears}'),
-            ('Серия побед', '${stats.currentWinStreak}'),
-            ('Лучшая серия', '${stats.bestWinStreak}'),
+            (tr('Уровень'), '${profile.level}'),
+            (tr('Монеты'), '${profile.coins}'),
+            (tr('Партий'), '${stats.games}'),
+            (tr('Побед'), '${stats.wins}'),
+            (tr('Винрейт'), '$winrate%'),
+            (tr('Рекорд за партию'), '${stats.bestScore}'),
+            (tr('Лучшая мульти-очистка'), '×${stats.maxMultiClear}'),
+            (tr('Очищено линий/боксов'), '${stats.totalClears}'),
+            (tr('Серия побед'), '${stats.currentWinStreak}'),
+            (tr('Лучшая серия'), '${stats.bestWinStreak}'),
           ],
         ),
         const SizedBox(height: 16),
@@ -156,7 +160,7 @@ class ProfileScreen extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: () => context.go('/stats'),
           icon: const Icon(Icons.bar_chart, size: 20),
-          label: const Text('Подробная статистика'),
+          label: Text(tr('Подробная статистика')),
           style: OutlinedButton.styleFrom(
             foregroundColor: theme.ink,
             side: BorderSide(color: theme.line),
@@ -191,7 +195,7 @@ class _AvatarChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Аватар $value',
+      label: tr('Аватар {value}', {'value': value}),
       child: InkWell(
         borderRadius: radius,
         onTap: onTap,
@@ -244,7 +248,7 @@ class _NextRewardCard extends StatelessWidget {
       return _wrap(
         context,
         Text(
-          'Максимальный уровень достигнут',
+          tr('Максимальный уровень достигнут'),
           style: TextStyle(color: theme.ink, fontWeight: FontWeight.w700),
         ),
       );
@@ -252,9 +256,9 @@ class _NextRewardCard extends StatelessWidget {
     final next = level + 1;
     final reward = rewardForLevel(next);
     final parts = <String>[
-      if (reward.coins > 0) '+${reward.coins} монет',
-      if (reward.crystals > 0) '+${reward.crystals} кристаллов',
-      if (reward.unlock == mirrorPiecesUnlock) 'зеркальный набор фигур',
+      if (reward.coins > 0) tr('+{n} монет', {'n': reward.coins}),
+      if (reward.crystals > 0) tr('+{n} кристаллов', {'n': reward.crystals}),
+      if (reward.unlock == mirrorPiecesUnlock) tr('зеркальный набор фигур'),
     ];
     return _wrap(
       context,
@@ -262,12 +266,12 @@ class _NextRewardCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'До уровня $next: $xpToNext XP',
+            tr('До уровня {next}: {xp} XP', {'next': next, 'xp': xpToNext}),
             style: TextStyle(color: theme.muted, fontSize: 12),
           ),
           const SizedBox(height: 4),
           Text(
-            'Награда: ${parts.join(' · ')}',
+            tr('Награда: {reward}', {'reward': parts.join(' · ')}),
             style: TextStyle(color: theme.ink, fontWeight: FontWeight.w700),
           ),
         ],

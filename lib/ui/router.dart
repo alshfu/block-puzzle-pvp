@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../l10n/tr.dart';
 import '../online/online_models.dart';
 import '../profile/profile_controller.dart';
 import 'screens/achievements_screen.dart';
@@ -184,11 +185,7 @@ final GoRouter appRouter = GoRouter(
           builder: (context, ref, _) => OnlineGameScreen(
             roomId: roomId,
             me: OnlineProfile.fromProfile(ref.read(profileControllerProvider)),
-            opponent: const OnlineProfile(
-              id: '',
-              nick: 'Соперник',
-              avatar: '👤',
-            ),
+            opponent: OnlineProfile(id: '', nick: tr('Соперник'), avatar: '👤'),
           ),
         );
       },

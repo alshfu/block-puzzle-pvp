@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/tr.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
 
@@ -54,7 +55,7 @@ class ScreenScaffold extends StatelessWidget {
                         children: [
                           IconButton(
                             onPressed: onBack,
-                            tooltip: 'Назад',
+                            tooltip: tr('Назад'),
                             icon: Icon(Icons.arrow_back, color: theme.ink),
                           ),
                           const SizedBox(width: 4),

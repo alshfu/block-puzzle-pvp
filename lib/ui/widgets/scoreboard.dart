@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../game/game_state.dart';
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 
 /// Ряд из двух карточек игроков.
@@ -126,7 +127,7 @@ class _PlayerCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  active ? '$label · $turnLabel' : label,
+                  active ? '$label · ${tr(turnLabel)}' : label,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: theme.ink,

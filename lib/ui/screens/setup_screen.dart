@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../../settings/settings_controller.dart';
 import '../design_tokens.dart';
 import '../widgets/screen_scaffold.dart';
@@ -120,12 +121,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<BlockDuelTheme>()!;
     return ScreenScaffold(
-      title: 'Настройка матча',
+      title: tr('Настройка матча'),
       theme: t,
       onBack: () => context.go('/'),
       children: [
         if (_hasBot) ...[
-          _Label(t, 'Сложность бота'),
+          _Label(t, tr('Сложность бота')),
           _Segment<BotLevel>(
             tokens: t,
             value: _bot,
@@ -138,22 +139,22 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           ),
           const SizedBox(height: 18),
         ],
-        _Label(t, 'Правила'),
+        _Label(t, tr('Правила')),
         _Card(
           tokens: t,
           children: [
             _Toggle(
               tokens: t,
-              label: 'Повороты',
-              hint: 'фигуру можно вращать перед постановкой',
+              label: tr('Повороты'),
+              hint: tr('фигуру можно вращать перед постановкой'),
               value: _rotation,
               onChanged: (v) => setState(() => _rotation = v),
             ),
             Divider(height: 1, color: t.line),
             _Toggle(
               tokens: t,
-              label: 'Отражения',
-              hint: 'зеркальные варианты фигур',
+              label: tr('Отражения'),
+              hint: tr('зеркальные варианты фигур'),
               value: _flip,
               onChanged: (v) => setState(() => _flip = v),
             ),
@@ -167,14 +168,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           onChanged: (v) => setState(() => _handSize = v),
         ),
         const SizedBox(height: 18),
-        _Label(t, 'Таймер'),
+        _Label(t, tr('Таймер')),
         _Card(
           tokens: t,
           children: [
             _Toggle(
               tokens: t,
-              label: _blitz ? 'Блиц включён' : 'Без таймера',
-              hint: 'время на ход сокращается с каждым раундом',
+              label: _blitz ? tr('Блиц включён') : tr('Без таймера'),
+              hint: tr('время на ход сокращается с каждым раундом'),
               value: _blitz,
               onChanged: (v) => setState(() => _blitz = v),
             ),
@@ -334,7 +335,7 @@ class _Segment<T> extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   selected: entry.key == value,
-                  label: entry.value,
+                  label: tr(entry.value),
                   child: GestureDetector(
                     onTap: () => onChanged(entry.key),
                     child: AnimatedContainer(
@@ -351,7 +352,7 @@ class _Segment<T> extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        entry.value,
+                        tr(entry.value),
                         style: TextStyle(
                           color: entry.key == value
                               ? (tokens.kind == Brightness.dark
@@ -411,7 +412,7 @@ class _StartButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Начать',
+                  tr('Начать'),
                   style: TextStyle(
                     color: fg,
                     fontSize: 16,
