@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../l10n/tr.dart';
 import '../util/log.dart';
 
 /// Минимальные данные вошедшего пользователя.
@@ -139,7 +140,9 @@ class AuthController extends Notifier<AuthState> {
   Future<void> _signInWithGoogleNative() async {
     final google = GoogleSignIn.instance;
     if (!google.supportsAuthenticate()) {
-      throw UnsupportedError('Google sign-in не поддержан на этой платформе');
+      throw UnsupportedError(
+        'Google sign-in не поддержан на этой платформе', // l10n-ignore
+      );
     }
     if (!_googleSignInInitialized) {
       await google.initialize();
@@ -148,7 +151,7 @@ class AuthController extends Notifier<AuthState> {
     final account = await google.authenticate();
     final idToken = account.authentication.idToken;
     if (idToken == null) {
-      throw StateError('Google не вернул idToken');
+      throw StateError('Google не вернул idToken'); // l10n-ignore
     }
     await FirebaseAuth.instance.signInWithCredential(
       GoogleAuthProvider.credential(idToken: idToken),
@@ -188,11 +191,11 @@ class AuthController extends Notifier<AuthState> {
     if (e is FirebaseAuthException) {
       if (e.code == 'popup-closed-by-user' ||
           e.code == 'cancelled-popup-request') {
-        return 'вход отменён';
+        return tr('вход отменён');
       }
       return e.message ?? e.code;
     }
-    return 'ошибка входа';
+    return tr('ошибка входа');
   }
 }
 

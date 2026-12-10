@@ -57,7 +57,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     void update(Settings next) => ctrl.replace(next);
 
     return ScreenScaffold(
-      title: 'Настройки',
+      title: tr('Настройки'),
       theme: theme,
       onBack: () => context.go('/'),
       children: [
@@ -84,46 +84,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     Settings s,
     void Function(Settings) update,
   ) => [
-    _SectionLabel(text: 'Звук', theme: theme),
+    _SectionLabel(text: tr('Звук'), theme: theme),
     const SizedBox(height: 4),
     _ToggleRow(
       theme: theme,
-      label: 'Звуковые эффекты',
+      label: tr('Звуковые эффекты'),
       value: s.soundOn,
       onChanged: (v) => update(s.copyWith(soundOn: v)),
     ),
     if (s.soundOn)
       _SliderRow(
         theme: theme,
-        label: 'Громкость эффектов',
+        label: tr('Громкость эффектов'),
         value: s.soundVolume,
         onChanged: (v) => update(s.copyWith(soundVolume: v)),
       ),
     _ToggleRow(
       theme: theme,
-      label: 'Музыка',
+      label: tr('Музыка'),
       value: s.musicOn,
       onChanged: (v) => update(s.copyWith(musicOn: v)),
     ),
     if (s.musicOn)
       _SliderRow(
         theme: theme,
-        label: 'Громкость музыки',
+        label: tr('Громкость музыки'),
         value: s.musicVolume,
         onChanged: (v) => update(s.copyWith(musicVolume: v)),
       ),
     // Вибрации на десктопе нет — раздел скрыт.
     if (supportsHaptics) ...[
       const SizedBox(height: 20),
-      _SectionLabel(text: 'Вибрация', theme: theme),
+      _SectionLabel(text: tr('Вибрация'), theme: theme),
       const SizedBox(height: 8),
       _SegmentRow<VibrationMode>(
         theme: theme,
         value: s.vibration,
-        options: const {
-          VibrationMode.off: 'Выкл',
-          VibrationMode.light: 'Лёгкая',
-          VibrationMode.strong: 'Сильная',
+        options: {
+          VibrationMode.off: tr('Выкл'),
+          VibrationMode.light: tr('Лёгкая'),
+          VibrationMode.strong: tr('Сильная'),
         },
         onChanged: (v) => update(s.copyWith(vibration: v)),
       ),
@@ -136,7 +136,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     Settings s,
     void Function(Settings) update,
   ) => [
-    _SectionLabel(text: 'Тема', theme: theme),
+    _SectionLabel(text: tr('Тема'), theme: theme),
     const SizedBox(height: 8),
     const ThemeSwitch(),
     const SizedBox(height: 10),
@@ -157,45 +157,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Окно — только на десктопе (на web/мобильных сервис-заглушка).
     if (ref.watch(windowServiceProvider).supported) ...[
       const SizedBox(height: 20),
-      _SectionLabel(text: 'Окно', theme: theme),
+      _SectionLabel(text: tr('Окно'), theme: theme),
       const SizedBox(height: 4),
       _ToggleRow(
         theme: theme,
-        label: 'Полный экран (F11, Alt+Enter)',
+        label: tr('Полный экран (F11, Alt+Enter)'),
         value: s.fullscreen,
         onChanged: (v) => update(s.copyWith(fullscreen: v)),
       ),
     ],
     const SizedBox(height: 20),
-    _SectionLabel(text: 'Анимации и эффекты', theme: theme),
+    _SectionLabel(text: tr('Анимации и эффекты'), theme: theme),
     const SizedBox(height: 4),
     _ToggleRow(
       theme: theme,
-      label: 'Конфетти на perfect',
+      label: tr('Конфетти на perfect'),
       value: s.confettiEnabled,
       onChanged: (v) => update(s.copyWith(confettiEnabled: v)),
     ),
     _ToggleRow(
       theme: theme,
-      label: 'Маскоты и пони-декор',
+      label: tr('Маскоты и пони-декор'),
       value: s.mascotsEnabled,
       onChanged: (v) => update(s.copyWith(mascotsEnabled: v)),
     ),
     _ToggleRow(
       theme: theme,
-      label: 'Подсветка цели (призрак)',
+      label: tr('Подсветка цели (призрак)'),
       value: s.ghostEnabled,
       onChanged: (v) => update(s.copyWith(ghostEnabled: v)),
     ),
     _ToggleRow(
       theme: theme,
-      label: 'Меньше анимаций',
+      label: tr('Меньше анимаций'),
       value: s.reduceMotion,
       onChanged: (v) => update(s.copyWith(reduceMotion: v)),
     ),
     _ToggleRow(
       theme: theme,
-      label: 'Нейтральные клетки (без скинов)',
+      label: tr('Нейтральные клетки (без скинов)'),
       value: s.accessibilityNeutralSkins,
       onChanged: (v) => update(s.copyWith(accessibilityNeutralSkins: v)),
     ),
@@ -211,7 +211,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return OutlinedButton.icon(
         onPressed: () => context.go('/theme-builder'),
         icon: const Icon(Icons.palette_outlined, size: 20),
-        label: const Text('Конструктор тем'),
+        label: Text(tr('Конструктор тем')),
         style: OutlinedButton.styleFrom(
           foregroundColor: theme.ink,
           side: BorderSide(color: theme.line),
@@ -229,7 +229,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Нужно $themeBuilderUnlockPrice кристаллов (у тебя $crystals)',
+                tr('Нужно {price} кристаллов (у тебя {crystals})', {
+                  'price': themeBuilderUnlockPrice,
+                  'crystals': crystals,
+                }),
               ),
             ),
           );
@@ -242,7 +245,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         context.go('/theme-builder');
       },
       icon: const Icon(Icons.lock_open),
-      label: Text('Конструктор тем — $themeBuilderUnlockPrice кристаллов'),
+      label: Text(
+        tr('Конструктор тем — {price} кристаллов', {
+          'price': themeBuilderUnlockPrice,
+        }),
+      ),
       style: OutlinedButton.styleFrom(
         foregroundColor: theme.ink,
         side: BorderSide(color: theme.line),
@@ -260,34 +267,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     Settings s,
     void Function(Settings) update,
   ) => [
-    _SectionLabel(text: 'Геймплей', theme: theme),
+    _SectionLabel(text: tr('Геймплей'), theme: theme),
     const SizedBox(height: 8),
     _SliderRow(
       theme: theme,
-      label: 'Задержка хода бота',
+      label: tr('Задержка хода бота'),
       value: (s.botDelayMs - 100) / 800,
-      valueLabel: '${s.botDelayMs} мс',
+      valueLabel: tr('{ms} мс', {'ms': s.botDelayMs}),
       onChanged: (v) => update(s.copyWith(botDelayMs: (100 + v * 800).round())),
     ),
     const SizedBox(height: 16),
-    _SectionLabel(text: 'Матч по умолчанию', theme: theme),
+    _SectionLabel(text: tr('Матч по умолчанию'), theme: theme),
     const SizedBox(height: 8),
     _SegmentRow<String>(
       theme: theme,
       value: s.defaultBotLevel,
-      options: const {'easy': 'Тупой', 'medium': 'Умный', 'hard': 'Сложный'},
+      options: {
+        'easy': tr('Тупой'),
+        'medium': tr('Умный'),
+        'hard': tr('Сложный'),
+      },
       onChanged: (v) => update(s.copyWith(defaultBotLevel: v)),
     ),
     const SizedBox(height: 8),
     _ToggleRow(
       theme: theme,
-      label: 'Повороты',
+      label: tr('Повороты'),
       value: s.defaultRotation,
       onChanged: (v) => update(s.copyWith(defaultRotation: v)),
     ),
     _ToggleRow(
       theme: theme,
-      label: 'Отражения',
+      label: tr('Отражения'),
       value: s.defaultFlip,
       onChanged: (v) => update(s.copyWith(defaultFlip: v)),
     ),
@@ -295,13 +306,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _SegmentRow<int>(
       theme: theme,
       value: s.defaultHandSize,
-      options: const {1: 'Рука 1', 2: 'Рука 2', 3: 'Рука 3'},
+      options: {1: tr('Рука 1'), 2: tr('Рука 2'), 3: tr('Рука 3')},
       onChanged: (v) => update(s.copyWith(defaultHandSize: v)),
     ),
     const SizedBox(height: 8),
     _ToggleRow(
       theme: theme,
-      label: s.defaultBlitz ? 'Блиц включён' : 'Без таймера',
+      label: s.defaultBlitz ? tr('Блиц включён') : tr('Без таймера'),
       value: s.defaultBlitz,
       onChanged: (v) => update(s.copyWith(defaultBlitz: v)),
     ),
@@ -309,20 +320,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _SegmentRow<String>(
         theme: theme,
         value: s.defaultBlitzPreset,
-        options: const {
-          'hardcore': 'Хардкор',
-          'normal': 'Норма',
-          'casual': 'Казуал',
+        options: {
+          'hardcore': tr('Хардкор'),
+          'normal': tr('Норма'),
+          'casual': tr('Казуал'),
         },
         onChanged: (v) => update(s.copyWith(defaultBlitzPreset: v)),
       ),
     const SizedBox(height: 20),
-    _SectionLabel(text: 'Бонусы', theme: theme),
+    _SectionLabel(text: tr('Бонусы'), theme: theme),
     const SizedBox(height: 4),
     if (ref.watch(profileControllerProvider).level >= 100)
       _ToggleRow(
         theme: theme,
-        label: 'Зеркальный набор фигур',
+        label: tr('Зеркальный набор фигур'),
         value: s.mirrorPiecesEnabled,
         onChanged: (v) => update(s.copyWith(mirrorPiecesEnabled: v)),
       )
@@ -335,7 +346,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Зеркальный набор фигур — откроется на 100-м уровне',
+                tr('Зеркальный набор фигур — откроется на 100-м уровне'),
                 style: TextStyle(color: theme.muted, fontSize: 13),
               ),
             ),
@@ -356,11 +367,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       NotificationKind.dailyReminder: 'Напоминание о ежедневках',
     };
     return [
-      _SectionLabel(text: 'Уведомления', theme: theme),
+      _SectionLabel(text: tr('Уведомления'), theme: theme),
       const SizedBox(height: 4),
       _ToggleRow(
         theme: theme,
-        label: 'Push-уведомления',
+        label: tr('Push-уведомления'),
         value: prefs.enabled,
         onChanged: ctrl.setEnabled,
       ),
@@ -368,7 +379,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         for (final kind in NotificationKind.values)
           _ToggleRow(
             theme: theme,
-            label: labels[kind]!,
+            label: tr(labels[kind]!),
             value: prefs.kinds.contains(kind),
             onChanged: (_) => ctrl.toggle(kind),
           ),
@@ -379,7 +390,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   List<Widget> _accountSection(BlockDuelTheme theme) => [
     // В Steam личность игрока — Steam-аккаунт; вход через Google скрыт.
     if (showsCloudAccount) ...[
-      _SectionLabel(text: 'Аккаунт', theme: theme),
+      _SectionLabel(text: tr('Аккаунт'), theme: theme),
       const SizedBox(height: 8),
       _AccountSection(theme: theme),
       const SizedBox(height: 24),
@@ -389,21 +400,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ..._notificationsSection(theme),
       const SizedBox(height: 24),
     ],
-    _SectionLabel(text: 'Данные', theme: theme),
+    _SectionLabel(text: tr('Данные'), theme: theme),
     const SizedBox(height: 8),
     if (!_confirmReset)
       TextButton.icon(
         onPressed: () => setState(() => _confirmReset = true),
         icon: Icon(Icons.warning_amber_rounded, size: 18, color: theme.bad),
         label: Text(
-          'Сбросить весь прогресс',
+          tr('Сбросить весь прогресс'),
           style: TextStyle(color: theme.bad, fontSize: 14),
         ),
       )
     else ...[
       Text(
-        'Удалит профиль, статистику, ачивки, квесты, покупки, рекорды и '
-        'сохранёнку. Необратимо.',
+        tr(
+          'Удалит профиль, статистику, ачивки, квесты, покупки, рекорды и '
+          'сохранёнку. Необратимо.',
+        ),
         style: TextStyle(color: theme.bad, fontSize: 13),
       ),
       const SizedBox(height: 8),
@@ -412,23 +425,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           TextButton(
             onPressed: _resetAll,
             child: Text(
-              'Да, удалить всё',
+              tr('Да, удалить всё'),
               style: TextStyle(color: theme.bad, fontWeight: FontWeight.w700),
             ),
           ),
           TextButton(
             onPressed: () => setState(() => _confirmReset = false),
-            child: Text('Отмена', style: TextStyle(color: theme.muted)),
+            child: Text(tr('Отмена'), style: TextStyle(color: theme.muted)),
           ),
         ],
       ),
     ],
     const SizedBox(height: 24),
-    _SectionLabel(text: 'О приложении', theme: theme),
+    _SectionLabel(text: tr('О приложении'), theme: theme),
     const SizedBox(height: 8),
     Text(
-      'BlockDuel 9×9 · v2.0.0\n'
-      'Соревновательный блок-пазл на поле 9×9.',
+      tr(
+        'BlockDuel 9×9 · v2.0.0\n'
+        'Соревновательный блок-пазл на поле 9×9.',
+      ),
       style: TextStyle(color: theme.muted, fontSize: 13, height: 1.4),
     ),
   ];
@@ -472,7 +487,7 @@ class _CategoryBar extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   selected: i == active,
-                  label: _cats[i].$2,
+                  label: tr(_cats[i].$2),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => onSelect(i),
@@ -497,7 +512,7 @@ class _CategoryBar extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _cats[i].$2,
+                            tr(_cats[i].$2),
                             style: TextStyle(
                               color: i == active ? onAccent : theme.muted,
                               fontSize: 11,
@@ -530,7 +545,7 @@ class _AccountSection extends ConsumerWidget {
 
     if (!auth.available) {
       return Text(
-        'Облачная синхронизация недоступна на этой платформе.',
+        tr('Облачная синхронизация недоступна на этой платформе.'),
         style: TextStyle(color: theme.muted, fontSize: 13),
       );
     }
@@ -563,7 +578,7 @@ class _AccountSection extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      u.displayName ?? 'Игрок',
+                      u.displayName ?? tr('Игрок'),
                       style: TextStyle(
                         color: theme.ink,
                         fontSize: 14,
@@ -583,13 +598,13 @@ class _AccountSection extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'синхронизация прогресса включена',
+            tr('синхронизация прогресса включена'),
             style: TextStyle(color: theme.good, fontSize: 11),
           ),
           const SizedBox(height: 10),
           _AuthButton(
             theme: theme,
-            label: 'Выйти',
+            label: tr('Выйти'),
             ghost: true,
             onTap: ctrl.signOut,
           ),
@@ -601,13 +616,13 @@ class _AccountSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Войди, чтобы синхронизировать прогресс между устройствами.',
+          tr('Войди, чтобы синхронизировать прогресс между устройствами.'),
           style: TextStyle(color: theme.muted, fontSize: 13),
         ),
         const SizedBox(height: 10),
         _AuthButton(
           theme: theme,
-          label: auth.busy ? 'Вход…' : 'Войти через Google',
+          label: auth.busy ? tr('Вход…') : tr('Войти через Google'),
           icon: Icons.login,
           onTap: auth.busy ? null : ctrl.signInWithGoogle,
         ),

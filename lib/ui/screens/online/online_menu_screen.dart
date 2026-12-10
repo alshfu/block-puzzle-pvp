@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../online/lobby_notifier.dart';
+import '../../../online/lobby_reason.dart';
 import '../../../online/online_models.dart';
 import '../../../profile/profile_controller.dart';
 import '../../design_tokens.dart';
@@ -157,7 +158,7 @@ class _LobbyBody extends ConsumerWidget {
       LobbyError(:final reason) => Column(
         children: [
           Text(
-            tr('Ошибка: {reason}', {'reason': tr(reason)}),
+            tr('Ошибка: {reason}', {'reason': lobbyReasonText(reason)}),
             style: TextStyle(color: tokens.bad, fontSize: 14),
           ),
           const SizedBox(height: 12),

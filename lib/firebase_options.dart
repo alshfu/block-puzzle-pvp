@@ -30,7 +30,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.macOS:
         if (!macosConfigured) {
           throw UnsupportedError(
-            'Firebase macOS не сконфигурирован: замени REPLACE_ME-поля в '
+            'Firebase macOS не сконфигурирован: замени REPLACE_ME-поля в ' // l10n-ignore
             'DefaultFirebaseOptions.macos на значения из Firebase Console '
             '(см. MACOS_AUTH_SETUP.md).',
           );
@@ -38,7 +38,7 @@ class DefaultFirebaseOptions {
         return macos;
       default:
         throw UnsupportedError(
-          'Firebase для ${defaultTargetPlatform.name} ещё не сконфигурирован — '
+          'Firebase для ${defaultTargetPlatform.name} ещё не сконфигурирован — ' // l10n-ignore
           'добавь платформу через flutterfire configure. Поддержаны web/macOS.',
         );
     }

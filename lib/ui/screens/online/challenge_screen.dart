@@ -14,7 +14,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../online/challenge_notifier.dart';
+import '../../../online/lobby_reason.dart';
 import '../../../online/online_models.dart';
+import '../../../profile/display_nick.dart';
 import '../../../profile/profile_controller.dart';
 import '../../design_tokens.dart';
 import '../../widgets/screen_scaffold.dart';
@@ -73,7 +75,7 @@ class ChallengeScreen extends ConsumerWidget {
             Text(
               'Join the queue. When the current game on the stream ends, the '
               'next player in line faces the AI — and everyone watches. '
-              'You play as ${me.nick}.',
+              'You play as ${displayNick(me.nick)}.',
               textAlign: TextAlign.center,
               style: TextStyle(color: tokens.muted, fontSize: 14, height: 1.4),
             ),
@@ -154,7 +156,7 @@ class ChallengeScreen extends ConsumerWidget {
             tokens,
             children: [
               Text(
-                'Could not join: $reason',
+                'Could not join: ${lobbyReasonText(reason)}',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: tokens.bad, fontSize: 14),
               ),

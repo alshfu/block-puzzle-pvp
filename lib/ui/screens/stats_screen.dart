@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import '../../achievements/achievement.dart';
 import '../../achievements/stats_controller.dart';
 import '../../l10n/tr.dart';
+import '../../profile/display_nick.dart';
 import '../design_tokens.dart';
 import '../widgets/screen_scaffold.dart';
 
@@ -275,7 +276,7 @@ class _TopOpponents extends StatelessWidget {
       for (final e in top.take(5))
         (
           e.value.nick.isNotEmpty
-              ? e.value.nick
+              ? displayNick(e.value.nick)
               : tr('Соперник {id}', {
                   'id': e.key.length > 6 ? e.key.substring(0, 6) : e.key,
                 }),

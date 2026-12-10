@@ -33,6 +33,8 @@ import 'package:block_duel/core/core.dart'
     show BotLevel, Coord, RandomSource, chooseBotMove, makeRng, orientations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/tr.dart';
+import 'lobby_reason.dart';
 import 'online_match_state.dart';
 import 'online_models.dart';
 import 'online_to_game_state.dart';
@@ -151,7 +153,7 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
     if (game != null && game.isOver) return; // матч окончен — не цепляемся
     if (_reconnect?.isActive ?? false) return; // уже ждём попытку
     if (_attempt >= maxReconnectAttempts) {
-      _giveUp(_lostText);
+      _giveUp(tr(_lostText));
       return;
     }
     final backoffMs = math.min(
@@ -283,7 +285,7 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
       state = state.copyWith(
         rematchYours: false,
         connectionLost: true,
-        lastError: _rematchDeadText,
+        lastError: tr(_rematchDeadText),
       );
       return;
     }
@@ -368,7 +370,9 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
         );
       case 'move_rejected':
         state = state.copyWith(
-          lastError: msg['reason'] as String? ?? 'ход отклонён',
+          lastError: lobbyReasonText(
+            msg['reason'] as String? ?? 'ход отклонён',
+          ),
           rejectSeq: state.rejectSeq + 1,
         );
       case 'opponent_left':
@@ -387,9 +391,11 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
         final reason = msg['reason'] as String?;
         if (reason != null && _fatalServerErrors.contains(reason)) {
           // Сервер отказал окончательно — переподключение не поможет.
-          _giveUp(reason);
+          _giveUp(lobbyReasonText(reason));
         } else {
-          state = state.copyWith(lastError: reason);
+          state = state.copyWith(
+            lastError: reason == null ? null : lobbyReasonText(reason),
+          );
         }
     }
   }

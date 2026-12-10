@@ -26,6 +26,7 @@ import '../../l10n/tr.dart';
 import '../../pilot/developer.dart';
 import '../../platform/build_flags.dart';
 import '../../platform/window_service.dart';
+import '../../profile/display_nick.dart';
 import '../../profile/profile_controller.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
@@ -450,7 +451,7 @@ class _TopBar extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    profile.nick,
+                    displayNick(profile.nick),
                     style: TextStyle(
                       color: tokens.ink,
                       fontSize: 13,

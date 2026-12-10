@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import '../../../l10n/tr.dart';
 import '../../../online/leaderboard_notifier.dart';
 import '../../../online/online_models.dart';
+import '../../../profile/display_nick.dart';
 import '../../../profile/profile_controller.dart';
 import '../../design_tokens.dart';
 import '../../widgets/avatar_view.dart';
@@ -161,7 +162,7 @@ class _Row extends StatelessWidget {
       label:
           tr('Место {rank}, {nick}, ELO {elo}', {
             'rank': rank,
-            'nick': entry.nick,
+            'nick': displayNick(entry.nick),
             'elo': entry.elo,
           }) +
           (me ? tr(', это вы') : ''),
@@ -205,7 +206,7 @@ class _Row extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      entry.nick,
+                      displayNick(entry.nick),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

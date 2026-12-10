@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../achievements/stats_controller.dart';
 import '../../l10n/tr.dart';
+import '../../profile/display_nick.dart';
 import '../../profile/level_rewards.dart';
 import '../../profile/profile_controller.dart';
 import '../design_tokens.dart';
@@ -65,7 +66,7 @@ class ProfileScreen extends ConsumerWidget {
         Center(
           child: Text(
             tr('{nick} · ур. {level}', {
-              'nick': profile.nick,
+              'nick': displayNick(profile.nick),
               'level': profile.level,
             }),
             style: TextStyle(
@@ -93,7 +94,7 @@ class ProfileScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 20),
         TextFormField(
-          initialValue: profile.nick,
+          initialValue: displayNick(profile.nick),
           onFieldSubmitted: ctrl.setNick,
           style: TextStyle(color: theme.ink),
           decoration: InputDecoration(

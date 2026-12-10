@@ -23,7 +23,7 @@ import '../../tools/l10n_scan.dart';
 
 /// Потолок непереведённых строк. Только уменьшать. Список —
 /// `dart run tools/l10n_scan.dart lib`.
-const int maxUntranslated = 196;
+const int maxUntranslated = 134;
 
 final RegExp _placeholder = RegExp(r'\{(\w+)\}');
 final RegExp _cyrillic = RegExp('[А-Яа-яЁё]');
