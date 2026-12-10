@@ -32,6 +32,22 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('переключатель языка в настройках меняет язык сразу', (
+    tester,
+  ) async {
+    await pumpApp(tester, route: '/settings', size: const Size(1440, 900));
+    expect(currentLanguage, AppLanguage.ru);
+    await tester.tap(find.text('Вид'));
+    await settle(tester);
+    expect(find.text('Как в системе'), findsOneWidget);
+    await tester.ensureVisible(find.text('English'));
+    await tester.tap(find.text('English'));
+    await settle(tester, 6);
+    expect(currentLanguage, AppLanguage.en);
+    expect(find.text('System'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
   testWidgets('system: русская система → русский', (tester) async {
     await pumpApp(
       tester,

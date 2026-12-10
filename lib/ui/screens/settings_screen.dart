@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/auth_controller.dart';
+import '../../l10n/tr.dart';
 import '../../notifications/notification_prefs.dart';
 import '../../notifications/notification_prefs_controller.dart';
 import '../../platform/build_flags.dart';
@@ -140,6 +141,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     const ThemeSwitch(),
     const SizedBox(height: 10),
     _themeBuilderTile(theme),
+    const SizedBox(height: 20),
+    _SectionLabel(text: tr('Язык'), theme: theme),
+    const SizedBox(height: 8),
+    _SegmentRow<String>(
+      theme: theme,
+      value: s.language,
+      options: {
+        'system': tr('Как в системе'),
+        'ru': 'Русский', // l10n-ignore
+        'en': 'English',
+      },
+      onChanged: (v) => update(s.copyWith(language: v)),
+    ),
     // Окно — только на десктопе (на web/мобильных сервис-заглушка).
     if (ref.watch(windowServiceProvider).supported) ...[
       const SizedBox(height: 20),
