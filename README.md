@@ -127,7 +127,7 @@ PRNG, no I/O, no UI imports.
 | **Online (PvP)** | 2 humans, separate devices | Quick-play matchmaking; server validates every move; ELO ladder. |
 | **Memory: Solo** | 1 human | Memorise a layout, then rebuild it from memory (5 difficulties). |
 | **Memory Duel** | 2 humans, hot-seat | Arrange → memorise → reproduce, roles swap. |
-| **Co-op Tetris** | 2 humans, hot-seat | Turn-based on a 10×20 board, rows-only clears. |
+| **Co-op Blocks** | 2 humans, hot-seat | Turn-based on a 10×20 board, rows-only clears. |
 | **Match-3 PvP** | 2 humans, hot-seat | Turn-based 8×8 swap-to-match with cascades. |
 | **Auto-show** | 0 humans (AI vs AI) | Self-playing 9:16 Shorts showcase; record a clip or go **live on YouTube** via a local relay (see `STREAMING.md`). |
 

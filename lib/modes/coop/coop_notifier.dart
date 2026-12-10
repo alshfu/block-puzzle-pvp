@@ -1,4 +1,4 @@
-/// coop_notifier.dart — ViewModel матча «Co-op Tetris» (MVVM, слой ViewModel).
+/// coop_notifier.dart — ViewModel матча «Co-op Blocks» (MVVM, слой ViewModel).
 ///
 /// За что отвечает файл:
 ///   Управляет ходом hot-seat-партии на поле 10×20 поверх pure-ядра
@@ -8,7 +8,7 @@
 ///   партию при тупике. Без `BuildContext`/виджетов/таймеров — два игрока ходят
 ///   по очереди на одном устройстве (ELO-ladder — онлайн-надстройка, отдельно).
 ///
-/// Соответствие ROADMAP: § 5.4 (Co-op Tetris, turn-based 10×20).
+/// Соответствие ROADMAP: § 5.4 (Co-op Blocks, turn-based 10×20).
 library;
 
 import 'package:block_duel/core/core.dart';
@@ -26,7 +26,7 @@ final RuleConfig _coopCfg = defaultConfig.copyWith(turnTimerEnabled: false);
 /// Смещение seed для мешка второго игрока (свой мешок у каждого).
 const int _player1SeedSalt = 0x9e3779b9;
 
-/// ViewModel матча Co-op Tetris.
+/// ViewModel матча Co-op Blocks.
 class CoopNotifier extends Notifier<CoopState> {
   /// Мешки фигур обоих игроков (свой у каждого).
   late List<Bag> _bags;
@@ -163,7 +163,7 @@ class CoopNotifier extends Notifier<CoopState> {
   }
 }
 
-/// Провайдер ViewModel матча Co-op Tetris.
+/// Провайдер ViewModel матча Co-op Blocks.
 final coopProvider = NotifierProvider<CoopNotifier, CoopState>(
   CoopNotifier.new,
 );

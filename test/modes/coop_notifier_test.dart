@@ -1,4 +1,4 @@
-/// coop_notifier_test.dart — тесты ViewModel «Co-op Tetris».
+/// coop_notifier_test.dart — тесты ViewModel «Co-op Blocks».
 ///
 /// Проверяют механику hot-seat без UI: детерминизм раздачи, смену хода и
 /// пополнение руки при постановке, поворот, отказ невалидной постановки, а

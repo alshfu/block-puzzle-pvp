@@ -86,10 +86,22 @@ function nextPiece(bagState, rng):
 | 4 | 10 |
 | n | n·(n+1)/2 |
 
+> **Актуальная формула (v1.5+, 2026-12-11 документ приведён к коду).**
+> Треугольная таблица выше — историческая редакция v1.0. В обоих ядрах
+> (`lib/core/scoring.dart`, `legacy-ts/core`) действует расширенная формула;
+> источник истины по числам — `defaultConfig` / `DEFAULT_CONFIG`:
+>
+> - `base = rows·10 + cols·10 + boxes·15`;
+> - `multiClear = 1 + max(0, N−1)·0.15`, где `N` — всего очисток за ход;
+> - `combo = 1 + 0.1·min(combo, 10) + 0.02·max(0, combo−3)²`;
+> - `speed = 1 + 0.4·max(0, timeRatio−0.5)·2` (только при включённом таймере);
+> - placement-бонус за тип фигуры (I 5, L/J 3, T/S/Z 1, O 0) — всегда, даже без очисток;
+> - perfect clear — `+25`;
+> - итог: `round(base · multiClear · combo · speed) + placement + perfect`.
+
 Дополнительные модификаторы (включаемы флагами):
-- **Комбо:** счётчик растёт за каждый ваш ход, который что-то очистил, и сбрасывается, если ваш ход не дал очистки. Множитель: `1 + 0.1 · min(combo, 10)`.
-- **Perfect clear:** если после хода доска полностью пуста — `+15` очков.
-- Итог за ход: `round(base · комбо_множитель) + бонусы`.
+- **Комбо:** счётчик растёт за каждый ваш ход, который что-то очистил, и сбрасывается, если ваш ход не дал очистки.
+- **Perfect clear:** если после хода доска полностью пуста — `+25` очков.
 
 ### 2.7. Условие окончания партии
 - **Базовое (по умолчанию):** партия завершается, когда у активного игрока **ни одна фигура из руки не помещается** ни в одну позицию. → «ходы кончились».
@@ -500,9 +512,13 @@ RuleConfig {
   pieces: [I, O, T, S, Z, J, L]
   randomizer: "7-bag"
   sharedBag: false           # у каждого игрока свой мешок (seedA, seedB)
-  scoring: triangular (N*(N+1)/2)
-  comboEnabled: true, comboCap: 10, comboStep: 0.1
-  perfectClearBonus: 15
+  # Очки — формула v1.5+ (см. § 2.6):
+  scoreRowPts: 10, scoreColPts: 10, scoreBoxPts: 15
+  multiClearStep: 0.15
+  comboEnabled: true, comboCap: 10, comboStep: 0.1, comboExpStep: 0.02
+  speedBonusMax: 0.4
+  placementBonus: { I: 5, L: 3, J: 3, T: 1, S: 1, Z: 1, O: 0 }
+  perfectClearBonus: 25
   endCondition: "deadlock"   # | "turn_limit" | "time_limit" | "target_score"
   # Таймер на ход (blitz):
   turnTimerEnabled: true

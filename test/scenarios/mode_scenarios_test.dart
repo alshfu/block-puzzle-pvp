@@ -14,11 +14,10 @@ import 'package:block_duel/modes/match3/match3_core.dart';
 import 'package:block_duel/modes/memory_solo/memory_solo_puzzle.dart';
 import 'package:block_duel/modes/puzzle/puzzle_core.dart';
 import 'package:block_duel/modes/puzzle/puzzle_pack.dart';
-import 'package:block_duel/modes/tetris/tetris_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('MODE-COOP — Co-op Tetris 10×20', () {
+  group('MODE-COOP — Co-op Blocks 10×20', () {
     test('MODE-COOP: очистка 0 строк = 0 очков', () {
       expect(coopScoreForClear(0), 0);
     });
@@ -63,28 +62,6 @@ void main() {
       final full = puzzleScore(def, 0); // не потрачено ни одного лишнего хода
       final spent = puzzleScore(def, def.pieceCount); // потрачен весь бюджет
       expect(full, greaterThanOrEqualTo(spent));
-    });
-  });
-
-  group('MODE-TETRIS — Классический Tetris 10×20', () {
-    test('MODE-TETRIS: tetris (4 линии) даёт максимум очков', () {
-      expect(tetrisLineScore(4, 1), 800);
-      expect(tetrisLineScore(4, 1), greaterThan(tetrisLineScore(3, 1)));
-    });
-
-    test('MODE-TETRIS: очки масштабируются уровнем', () {
-      expect(tetrisLineScore(1, 3), tetrisLineScore(1, 1) * 3);
-    });
-
-    test('MODE-TETRIS: уровень +1 за каждые 10 линий', () {
-      expect(tetrisLevelForLines(0), 1);
-      expect(tetrisLevelForLines(10), 2);
-      expect(tetrisLevelForLines(25), 3);
-    });
-
-    test('MODE-TETRIS: гравитация убывает и зажата снизу 0.05с', () {
-      expect(tetrisGravitySeconds(1), greaterThan(tetrisGravitySeconds(5)));
-      expect(tetrisGravitySeconds(100), greaterThanOrEqualTo(0.05));
     });
   });
 

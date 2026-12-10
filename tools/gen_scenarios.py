@@ -64,9 +64,9 @@ ROUTES = [
     ("/game/:mode", "Игра 9×9"), ("/profile", "Профиль"),
     ("/stats", "Статистика"), ("/settings", "Настройки"),
     ("/theme-builder", "Конструктор тем"), ("/achievements", "Достижения"),
-    ("/memory", "Память: соло"), ("/coop", "Co-op Tetris"),
+    ("/memory", "Память: соло"), ("/coop", "Co-op Blocks"),
     ("/memory-duel", "Память: дуэль"), ("/match3", "Match-3 PvP"),
-    ("/tetris", "Co-op Tetris (alias)"), ("/puzzle", "Силуэты"),
+    ("/puzzle", "Силуэты"),
     ("/daily", "Daily"), ("/quests", "Квесты"), ("/season", "Сезонный пропуск"),
     ("/showcase", "Авто-шоу (ИИ vs ИИ)"), ("/shop", "Магазин"),
     ("/tutorial", "Туториал"), ("/online", "Онлайн-меню"),
@@ -76,7 +76,7 @@ ROUTES = [
 MODES = [
     "vs Bot (easy)", "vs Bot (medium)", "vs Bot (hard)", "Hot-seat",
     "Bot vs Bot (зритель)", "Аркада (соло)", "Память: соло", "Память: дуэль",
-    "Co-op Tetris", "Match-3 PvP", "Силуэты", "Онлайн PvP",
+    "Co-op Blocks", "Match-3 PvP", "Силуэты", "Онлайн PvP",
 ]
 
 SETTINGS_TOGGLES = [
@@ -234,7 +234,7 @@ def area_modes():
     out += [
         "Память: соло — фигуры показываются N секунд, затем прячутся; рекорд сохраняется",
         "Память: дуэль — оба игрока по очереди, показ ограничен time-budget",
-        "Co-op Tetris 10×20 — линии очищаются, generic-доска, счёт общий",
+        "Co-op Blocks 10×20 — линии очищаются, generic-доска, счёт общий",
         "Match-3 8×8 — своп рядом даёт серию ≥3, каскады с множителем, лимит ходов",
         "Match-3 — своп без серии откатывается",
         "Match-3 — resolveBoard завершается даже при цепочке каскадов (потолок 128)",
@@ -477,12 +477,10 @@ MODE_PROFILES = [
     dict(id="memoryDuel", title="Память: дуэль", route="/memory-duel",
          family="memory", board="9×9", two_human=True),
     # Прочие жанры.
-    dict(id="coop", title="Co-op Tetris (10×20)", route="/coop", family="coop",
+    dict(id="coop", title="Co-op Blocks (10×20)", route="/coop", family="coop",
          board="10×20", save=True),
     dict(id="match3", title="Match-3 PvP (8×8)", route="/match3", family="match3",
          board="8×8", two_human=True),
-    dict(id="tetris", title="Классический Tetris (10×20)", route="/tetris",
-         family="tetris", board="10×20", solo=True, save=True),
     dict(id="puzzle", title="Силуэты", route="/puzzle", family="puzzle",
          board="переменная", solo=True, save=True),
     dict(id="showcase", title="Авто-шоу — ИИ vs ИИ (9:16)", route="/showcase",
@@ -558,13 +556,6 @@ def gen_input(p):
             out.append(f"«{p['title']}»: своп соседей через {v} — анимация и разрешение")
         out.append(f"«{p['title']}»: своп несоседних клеток — запрещён")
         out.append(f"«{p['title']}»: своп без серии — откат к исходному")
-    if p["family"] == "tetris":
-        out += [
-            f"«{p['title']}»: soft-drop ускоряет падение",
-            f"«{p['title']}»: hard-drop мгновенно фиксирует фигуру",
-            f"«{p['title']}»: поворот у стены (wall-kick, если есть) корректен",
-            f"«{p['title']}»: удержание влево/право двигает фигуру с автоповтором",
-        ]
     return out
 
 
@@ -742,30 +733,6 @@ def spec_match3(p):
     return out
 
 
-def spec_tetris(p):
-    out = []
-    for pc in PIECES:
-        for o in ORIENTS:
-            for col in range(10):
-                out.append(f"Фигура {pc} ({o}): фиксация в столбце {col} на поле 10×20")
-    for pc in PIECES:
-        for drop in ("soft-drop", "hard-drop"):
-            out.append(f"Фигура {pc}: {drop} фиксирует на нижней достижимой высоте")
-    for r in range(20):
-        out.append(f"Полная строка {r}: очистка, начисление, сдвиг верхних вниз")
-    for lvl in range(1, 16):
-        out.append(f"Уровень {lvl}: скорость падения выше, порог линий соблюдён")
-    for col in range(10):
-        out.append(f"Столбец {col}: стакан у верха в этом столбце ведёт к top-out")
-    out += [
-        "Top-out (стакан достиг верха) → game over",
-        "Одновременная очистка 4 строк (tetris) даёт максимум очков",
-        "Превью следующей фигуры соответствует выданной",
-        "Пауза останавливает падение; снятие возобновляет",
-    ]
-    return out
-
-
 def spec_puzzle(p):
     out = []
     cats = ["животные", "предметы", "символы"]
@@ -849,7 +816,6 @@ SPECIFIC = {
     "memory": spec_memory,
     "coop": spec_coop,
     "match3": spec_match3,
-    "tetris": spec_tetris,
     "puzzle": spec_puzzle,
     "showcase": spec_showcase,
     "tutorial": spec_tutorial,
@@ -890,7 +856,7 @@ def fuzz_matrix(p):
                 "плотное поле", "разреженное поле", "seed без стартовых серий"]
         base_inv += ["каскады затухают (resolveBoard завершается)",
                      "своп без серии откатывается"]
-    elif fam in ("coop", "tetris"):
+    elif fam == "coop":
         cfgs = ["скорость=низкая", "скорость=высокая", "поле почти полное",
                 "поле пустое", "серия очисток", "одиночная очистка"]
         base_inv += ["очистка строки сдвигает/освобождает корректно"]

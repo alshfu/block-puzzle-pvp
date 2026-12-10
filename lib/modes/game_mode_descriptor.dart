@@ -25,7 +25,7 @@ enum GameModeCategory {
   /// Память: воспроизведение раскладки по памяти (solo/duel).
   memory,
 
-  /// Кооперативные/прочие жанры поверх ядра (Co-op Tetris и т.д.).
+  /// Кооперативные/прочие жанры поверх ядра (Co-op Blocks и т.д.).
   coop,
 
   /// Обучение и сервисные экраны.
@@ -141,7 +141,7 @@ const List<GameModeDescriptor> gameModes = [
   GameModeDescriptor(
     id: 'coop',
     icon: '🧱',
-    title: 'Co-op Tetris',
+    title: 'Co-op Blocks',
     subtitle: 'поле 10×20, ходы по очереди',
     route: '/coop',
     category: GameModeCategory.coop,
@@ -153,15 +153,6 @@ const List<GameModeDescriptor> gameModes = [
     title: 'Match-3 PvP',
     subtitle: 'три в ряд, ходы по очереди',
     route: '/match3',
-    category: GameModeCategory.coop,
-    status: GameModeStatus.beta,
-  ),
-  GameModeDescriptor(
-    id: 'tetris',
-    icon: '🧩',
-    title: 'Классический Tetris',
-    subtitle: 'падающие фигуры · клавиатура/тач',
-    route: '/tetris',
     category: GameModeCategory.coop,
     status: GameModeStatus.beta,
   ),

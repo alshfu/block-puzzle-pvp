@@ -1,4 +1,4 @@
-/// coop_core.dart — pure-ядро режима «Co-op Tetris» (поле 10×20, Model-слой).
+/// coop_core.dart — pure-ядро режима «Co-op Blocks» (поле 10×20, Model-слой).
 ///
 /// За что отвечает файл:
 ///   Логика поля произвольного размера W×H с очисткой ТОЛЬКО полных строк
@@ -11,7 +11,7 @@
 /// Чистота: без UI/IO/таймеров/DateTime; случайность — только через `Bag` от
 /// seed. Режим НЕ зеркалится в TS и НЕ входит в golden-паритет 9×9.
 ///
-/// Соответствие ROADMAP: § 5.4 (Co-op Tetris, turn-based 10×20).
+/// Соответствие ROADMAP: § 5.4 (Co-op Blocks, turn-based 10×20).
 library;
 
 import 'package:block_duel/core/core.dart';

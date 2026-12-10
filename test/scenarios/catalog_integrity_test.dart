@@ -19,7 +19,7 @@ final _catalogs = <(String, String)>[
   ('qa/SCENARIOS_APP.md', 'APP'),
   for (final id in [
     'bot', 'hotseat', 'arcade', 'botvbot', 'online', 'memorySolo',
-    'memoryDuel', 'coop', 'match3', 'tetris', 'puzzle', 'showcase', 'tutorial',
+    'memoryDuel', 'coop', 'match3', 'puzzle', 'showcase', 'tutorial',
   ])
     ('qa/SCENARIOS_MODE_$id.md', 'MODE-${_upper(id)}'),
   for (final p in ['web', 'macos', 'android', 'ios'])
@@ -48,8 +48,8 @@ void main() {
       });
     }
 
-    test('всего 18 каталогов (1 app + 13 mode + 4 platform)', () {
-      expect(_catalogs.length, 18);
+    test('всего 17 каталогов (1 app + 12 mode + 4 platform)', () {
+      expect(_catalogs.length, 17);
     });
 
     test('каждый режим реестра game_mode_descriptor имеет каталог', () {

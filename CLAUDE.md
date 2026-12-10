@@ -16,7 +16,7 @@
 ### Слои и ключевые файлы (Flutter, актуально)
 
 - **Ядро** (`lib/core/`) — pure Dart, порт TS-ядра бит-в-бит: `rng.dart` (mulberry32), `bag.dart` (7-bag), `pieces.dart`, `board.dart` (постановка/очистки), `scoring.dart`, `moves.dart` (перебор ходов), `bot.dart` (3 уровня, `botWeights`), `timer.dart` (blitz `turnTimeForRound`), `types.dart` (включая `RuleConfig`/`defaultConfig`), фасад `core.dart`. **Единственный** источник правды по игровой логике на Dart-стороне.
-- **Режимы-платформа** (`lib/modes/`) — расширение поверх ядра (ROADMAP Фаза 5): реестр режимов `game_mode_descriptor.dart` (каталог для меню/роутера) + per-mode модули: `memory_solo/` («Память: соло»), `memory_duel/` (локальная дуэль на память), `coop/` (Co-op Tetris 10×20, generic-доска), `match3/` (Match-3 PvP 8×8), `ladder/composite_score.dart` (сводный рейтинг). Каждый — pure-ядро + ViewModel + (для дуэльных) виджет/экран. Режимы переиспользуют примитивы `lib/core/`, но **не** зеркалятся в TS и **не** входят в golden-паритет 9×9. Сетевые ELO-ladders новых режимов — серверная надстройка (инфра-блокер).
+- **Режимы-платформа** (`lib/modes/`) — расширение поверх ядра (ROADMAP Фаза 5): реестр режимов `game_mode_descriptor.dart` (каталог для меню/роутера) + per-mode модули: `memory_solo/` («Память: соло»), `memory_duel/` (локальная дуэль на память), `coop/` (Co-op Blocks 10×20, generic-доска), `match3/` (Match-3 PvP 8×8), `ladder/composite_score.dart` (сводный рейтинг). Каждый — pure-ядро + ViewModel + (для дуэльных) виджет/экран. Режимы переиспользуют примитивы `lib/core/`, но **не** зеркалятся в TS и **не** входят в golden-паритет 9×9. Сетевые ELO-ladders новых режимов — серверная надстройка (инфра-блокер).
 - **Entry** — `lib/main.dart` + `lib/app.dart`; роутинг — `lib/ui/router.dart`.
 - **ViewModel-слой (Riverpod-нотифайеры, без `BuildContext`)** — `lib/game/game_notifier.dart` (офлайн-матч: бот, blitz tick, save/resume), `lib/online/online_game_notifier.dart` (онлайн-матч, reconnect), контроллеры в `lib/{achievements,audio,auth,daily,profile,settings,shop,tutorial}/`.
 - **View-слой** (`lib/ui/`) — `screens/` (Menu, Setup, Game, Profile, Settings, Tutorial, Daily, Shop, Achievements, Leaderboard, OnlineMenu, OnlineGame, Stats…), `widgets/` (BoardView, HandView, TurnTimer, MiniPiece…), `decor/` (маскоты, конфетти, ComboFlash), `theme/` + `design_tokens.dart` (темы `neutral`, `candy`, `night`), `responsive.dart`.
@@ -24,7 +24,7 @@
 - **Онлайн PvP** — `lib/online/` (wire-протокол, маппинг в GameState) ↔ `server/{index.ts,lobby.ts,challenge.ts,room.ts,leaderboard.ts,limits.ts}` (Node WS на VPS, server-authoritative, ELO K=24, **импортирует `legacy-ts/core`**).
 - **Auth + sync** — `lib/auth/` + `lib/firebase_options.dart` (Google sign-in через Firebase, проект `blockduel-web`, Firestore cross-device sync; правила — `firestore.rules`).
 - **Хранилище** — `lib/storage/` (profile, stats, settings, saveGame; детерминистичный resume 7-bag).
-- **Tests** — `test/` — **501 тест** (core, modes, game, online, achievements, audio, decor, pilot, invariants…), включая golden-тесты детерминизма **бит-в-бит с TS-ядром** (`test/golden/determinism_golden_test.dart`, `test/core/rng_golden_test.dart`) и тесты режимов (`test/modes/`); `test/invariants/` — тесты-инварианты на неочевидные баги (resume, пауза, раскладка всех экранов × окна × темы, сквозные сценарии игрового экрана) — при новом экране добавь маршрут в `screens_layout_test.dart`. Плюс `integration_test/`.
+- **Tests** — `test/` — **477 тестов** (core, modes, game, online, achievements, audio, decor, pilot, invariants…), включая golden-тесты детерминизма **бит-в-бит с TS-ядром** (`test/golden/determinism_golden_test.dart`, `test/core/rng_golden_test.dart`) и тесты режимов (`test/modes/`); `test/invariants/` — тесты-инварианты на неочевидные баги (resume, пауза, раскладка всех экранов × окна × темы, сквозные сценарии игрового экрана) — при новом экране добавь маршрут в `screens_layout_test.dart`. Плюс `integration_test/`.
 - **Legacy-TS тесты** — `tests/` Vitest, 13 файлов, **105 тестов** (покрывают `legacy-ts/core` + серверную логику; гоняются `npm test`).
 - **Tools** — `tools/bot-sim.ts` (калибровка бота, по TS-ядру), `tools/gen_test_plan.py` (QA-планы в `qa/`), `tools/pentest_local.mjs`.
 - **PartyKit-вариант** — `party/*.ts` + `partykit.json` сохранены как инертная опция, не задействованы (онлайн крутится на собственном VPS). Пакет `partykit` удалён из зависимостей (тянул уязвимый undici); для реанимации варианта — `npm i -D partykit` и вернуть скрипты `party:dev`/`party:deploy`.
@@ -36,7 +36,7 @@
 ```bash
 # Flutter (основное приложение) — из корня
 flutter run -d chrome          # dev-запуск Web
-flutter test                   # 501 тест
+flutter test                   # 477 тестов
 flutter analyze                # статический анализ
 npm run build:flutter          # release-сборка Web (PARTY_HOST=pvp.alshfu.com)
 npm run deploy:flutter         # build + gh-pages → прод Pages (~30 сек)
@@ -88,7 +88,7 @@ Model: игровое ядро (lib/core/, pure Dart) + репозитории (
 - Документация и общение с пользователем — русский; технические термины можно оставлять английскими.
 - MVVM обязателен: логика — в ядре/репозиториях, состояние — в нотифайерах, виджеты — тупые.
 - Дефолты конфига зафиксированы в `defaultConfig` (`lib/core/types.dart`), `DEFAULT_CONFIG` (`legacy-ts/core/index.ts`) и ТЗ § 15 — должны совпадать.
-- Формула очков: `base = N*(N+1)/2`, `mult = 1 + 0.1·min(combo, comboCap)`, `+15` за perfect clear.
+- Формула очков (v1.5+): `base = rows·10 + cols·10 + boxes·15`; множители multi-clear `1 + (N−1)·0.15`, комбо `1 + 0.1·min(combo, comboCap) + 0.02·max(0, combo−3)²`, speed до `+40 %`; плюс placement-бонус за тип фигуры и `+25` за perfect clear. Числа — в `defaultConfig`.
 - 7-bag: у каждого игрока свой мешок (`sharedBag = false`).
 - Blitz: `turnTimeStart=12`, `turnTimeDecay=0.4`, `turnTimeMin=3`, `onTimeout="forcePlace"`.
 - Версия приложения — в `pubspec.yaml` (`2.0.0+1`). `version` в `package.json` **намеренно** остаётся `1.6.1`: это версия legacy TS-фронта (прокидывается в его About через `__APP_VERSION__`), не поднимать при релизах Flutter.

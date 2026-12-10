@@ -35,7 +35,6 @@ import 'screens/setup_screen.dart';
 import 'screens/shop_screen.dart';
 import 'screens/showcase_screen.dart';
 import 'screens/stats_screen.dart';
-import 'screens/tetris_screen.dart';
 import 'screens/theme_builder_screen.dart';
 import 'screens/tutorial_screen.dart';
 
@@ -122,10 +121,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/match3',
       pageBuilder: (context, state) => _fadeThroughPage(const Match3Screen()),
-    ),
-    GoRoute(
-      path: '/tetris',
-      pageBuilder: (context, state) => _fadeThroughPage(const TetrisScreen()),
     ),
     GoRoute(
       path: '/puzzle',

@@ -1,0 +1,56 @@
+# Проверки PvP-сервера и legacy TS-ядра.
+#
+# deploy.yml намеренно игнорирует server/**, legacy-ts/** и tests/** (правки
+# сервера не должны перевыкладывать web-клиент), поэтому раньше серверный код
+# не проверялся в CI вообще. Этот workflow закрывает дыру: typecheck + Vitest
+# на каждый push/PR, затрагивающий сервер, TS-ядро или их тесты.
+#
+# Ничего не деплоит: сервер выкатывается вручную на VPS (см. DEPLOY.md).
+
+name: Server and TS core tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "legacy-ts/**"
+      - "tests/**"
+      - "tools/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - "vitest.config.ts"
+      - ".github/workflows/server-tests.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - "legacy-ts/**"
+      - "tests/**"
+      - "tools/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - "vitest.config.ts"
+      - ".github/workflows/server-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test

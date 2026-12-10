@@ -1,4 +1,4 @@
-/// coop_state.dart — неизменяемое состояние матча «Co-op Tetris» (Model-слой).
+/// coop_state.dart — неизменяемое состояние матча «Co-op Blocks» (Model-слой).
 ///
 /// За что отвечает файл:
 ///   Снимок партии на поле 10×20, которым управляет [CoopNotifier]: поле, два
@@ -6,7 +6,7 @@
 ///   игры и сведения о последней очистке. Содержит чистые query-методы
 ///   ([activeCells], [canPlaceAt], [previewCells]), чтобы View оставался тонким.
 ///
-/// Соответствие ROADMAP: § 5.4 (Co-op Tetris).
+/// Соответствие ROADMAP: § 5.4 (Co-op Blocks).
 library;
 
 import 'package:block_duel/core/core.dart';
@@ -36,7 +36,7 @@ class CoopPlayer {
       );
 }
 
-/// Неизменяемый снимок матча Co-op Tetris.
+/// Неизменяемый снимок матча Co-op Blocks.
 class CoopState {
   /// Текущее поле 10×20.
   final Board board;

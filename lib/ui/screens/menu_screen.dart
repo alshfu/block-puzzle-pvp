@@ -46,7 +46,6 @@ enum GameMode {
   memoryDuel,
   coop,
   match3,
-  tetris,
   puzzle,
   showcase,
   online,
@@ -166,8 +165,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       context.go('/memory-duel');
     } else if (mode == GameMode.match3) {
       context.go('/match3');
-    } else if (mode == GameMode.tetris) {
-      context.go('/tetris');
     } else if (mode == GameMode.puzzle) {
       context.go('/puzzle');
     } else if (mode == GameMode.showcase) {
@@ -543,7 +540,7 @@ class _Actions extends StatelessWidget {
           (GameMode.hotseat, 'Вдвоём', 'hot-seat на одном устройстве'),
           (GameMode.memoryDuel, 'Memory Duel', 'расставь · запомни · повтори'),
           (GameMode.match3, 'Match-3 PvP', 'три в ряд, ходы по очереди'),
-          (GameMode.coop, 'Co-op Tetris', 'поле 10×20, ходы по очереди'),
+          (GameMode.coop, 'Co-op Blocks', 'поле 10×20, ходы по очереди'),
         ],
       ),
       (
@@ -556,11 +553,6 @@ class _Actions extends StatelessWidget {
             'запомни раскладку и собери её',
           ),
           (GameMode.puzzle, 'Силуэты', 'собери фигуру по контуру'),
-          (
-            GameMode.tetris,
-            'Классический Tetris',
-            'падающие фигуры · клавиатура/тач',
-          ),
         ],
       ),
       (

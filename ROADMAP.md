@@ -150,7 +150,7 @@
 - [ ] 🔒 Server-authoritative scoring + анти-чит на time-budget показа.
 - [ ] 🔒 Отдельный ELO ladder «Memory Duel».
 
-### 5.4. Co-op Tetris (turn-based 10×20) ✅ (2026-06-17, локально)
+### 5.4. Co-op Blocks (turn-based 10×20; до 2026-12-11 — «Co-op Tetris») ✅ (2026-06-17, локально)
 - [x] Поле 10×20 (`lib/modes/coop/coop_core.dart`, generic W×H).
 - [x] Тот же набор тетромино без падения — pure puzzle.
 - [x] Hand из 3 фигур у каждого, ходы по очереди (`coop_notifier`).
@@ -166,42 +166,12 @@
 - [x] Графика «леденцов» `Match3BoardView`, экран `match3_screen`, маршрут
       `/match3`.
 
-### 5.7. Классический Tetris (живое падение) ✅ (2026-06-18, локально)
-- [x] Pure-ядро `lib/modes/tetris/tetris_core.dart`: поле 10×20, 4 состояния
-      поворота (через `rotate90`), wall-kick, drop-distance, СХЛОПЫВАЮЩАЯ очистка
-      строк (классика, не row-in-place), таблица очков (100/300/500/800×уровень),
-      кривые `tetrisLevelForLines`/`tetrisGravitySeconds`.
-- [x] ViewModel `tetris_notifier.dart`: гравитация через `tick(dt)` (темп —
-      Ticker во View, ядро без таймеров), move/soft/hard drop, повороты CW/CCW,
-      hold (раз за фигуру), очередь NEXT, рекорд в SharedPreferences.
-- [x] View `tetris_board_view.dart` (классическая 7-цветная палитра, призрак
-      приземления, вспышка очисток) + `tetris_screen.dart` (HUD score/lines/
-      level/NEXT/HOLD, адаптивная раскладка, оверлеи паузы/конца).
-- [x] **Грамотное управление с клавиатуры (web/desktop):** ← → двигать, ↓ soft
-      drop, ↑/X поворот CW, Z/Ctrl поворот CCW, Space hard drop, C/Shift hold,
-      P/Esc пауза, Enter рестарт; DAS (авто-повтор) для движения/soft drop +
-      экранные кнопки для тача.
-- [x] Реестр режимов (`game_mode_descriptor` id `tetris`), маршрут `/tetris`,
-      пункт меню «🧩 Классический Tetris».
-- [x] Тесты `test/modes/tetris_test.dart` (геометрия/очистка/счёт + ViewModel).
-- [ ] 🔒 ELO-ladder (онлайн-надстройка).
-
-### 5.6. Composite-score и ladder-листы 🟨
-- [x] Composite-score формула `floor(0.4·E_general + 0.6·avg(E_modes))`
-      (`lib/modes/ladder/composite_score.dart`, pure + тесты).
-- [ ] 🔒 Снапшоты ELO по каждому моду + сезонный сброс (инфра: серверный ELO).
-- [ ] 🔒 UI `LeaderboardScreen` с табами (General / 9×9 / Memory / Co-op / …).
-- [ ] 🔒 Server-side endpoint `/leaderboard/<mode-id>`.
-
-> **Статус Фазы 5 (2026-06-17):** все локальные/офлайн-проверяемые части
-> закрыты — реестр режимов (5.1) и четыре новых режима (Memory Solo, Memory
-> Duel, Co-op Tetris, Match-3) играбельны, покрыты тестами (233 Flutter-теста
-> зелёные) и доведены до **премиального вида** (глянцевая графика, pop/вспышки/
-> конфетти/floating-счёт, fade-переходы — `lib/ui/decor/cell_fx.dart`). **Остаток — сетевые надстройки** (🔒): server-authoritative
-> scoring, анти-чит и per-mode ELO-ladders требуют живого Node-сервера на VPS
-> (сейчас в ремонте, см. `[[project-macos-finish]]`), поэтому реализуются и
-> верифицируются отдельно. Полный `GameRules`-рефактор (5.1) отложен, чтобы не
-> дестабилизировать работающую 9×9-дуэль/онлайн.
+### 5.7. Классический режим с падающими фигурами ❌ (удалён 2026-12-11)
+Режим (`lib/modes/tetris/`, `/tetris`) был реализован 2026-06-18 и **удалён
+целиком** перед выходом в Steam: название и узнаваемый облик (поле 10×20,
+падающие тетромино, hold/NEXT) принадлежат стороннему правообладателю.
+Не возвращать. Код доступен в истории git (до коммита удаления).
+См. `STEAM_STRATEGY.md` § 1.1.
 
 ---
 
@@ -323,8 +293,8 @@
       `test/profile/mirror_pieces_test.dart`.
 - [x] Опт-ин в Settings (`mirrorPiecesEnabled`), тумблер виден/доступен только
       при достижении 100-го уровня (иначе 🔒-подсказка).
-- [x] Применение в режиме «Tetris» (`TetrisNotifier(mirror: …)`) — не трогает
-      parity-связанное ядро 9×9.
+- [ ] Применение: раньше набор действовал только в удалённом режиме 5.7 —
+      **сейчас тумблер ни на что не влияет**; нужно выбрать режим применения.
 - [ ] Применение в 9×9/онлайне отложено: потребует синхронной правки TS-ядра
       (golden-паритет), поэтому вне этого инкремента.
 

@@ -1,4 +1,4 @@
-/// coop_core_test.dart — тесты pure-ядра «Co-op Tetris» (поле 10×20).
+/// coop_core_test.dart — тесты pure-ядра «Co-op Blocks» (поле 10×20).
 ///
 /// Проверяют: размеры пустого поля, границы постановки, row-only очистку (без
 /// столбцов/боксов и без «падения»), формулу очков за одну/несколько строк и
@@ -89,7 +89,7 @@ void main() {
       expect(coopScoreForClear(2), (2 * coopRowPoints * 1.25).round());
       expect(coopScoreForClear(4), (4 * coopRowPoints * 1.75).round());
       expect(coopScoreForClear(4), greaterThan(coopScoreForClear(1) * 4),
-          reason: 'тетрис выгоднее четырёх одиночных');
+          reason: 'четыре строки разом выгоднее четырёх одиночных');
     });
   });
 

@@ -1,4 +1,4 @@
-/// coop_board_view.dart — интерактивное поле Co-op Tetris 10×20 (View, анимир.).
+/// coop_board_view.dart — интерактивное поле Co-op Blocks 10×20 (View, анимир.).
 ///
 /// За что отвечает файл:
 ///   Рисует и обслуживает ввод для высокого поля произвольных размеров
@@ -12,7 +12,7 @@
 ///   `BoardView`/`BoardGame` захардкожены под 9×9. Это поле другого размера и
 ///   без боксов — собственная отрисовка в едином визуальном стиле.
 ///
-/// Соответствие ROADMAP: § 5.4 (Co-op Tetris UI).
+/// Соответствие ROADMAP: § 5.4 (Co-op Blocks UI).
 library;
 
 import 'package:block_duel/core/core.dart';

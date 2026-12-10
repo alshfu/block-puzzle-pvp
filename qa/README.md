@@ -16,12 +16,12 @@
 
 **Ось «режим»** (`SCENARIOS_MODE_<id>.md`, id из реестра `lib/modes/game_mode_descriptor.dart`:
 bot, hotseat, arcade, botvbot, online, memorySolo, memoryDuel, coop, match3,
-tetris, puzzle, showcase, tutorial): по 1001 на режим, ID `MODE-<ID>-0001…-1001`.
+puzzle, showcase, tutorial): по 1001 на режим, ID `MODE-<ID>-0001…-1001`.
 Разделы: жизненный цикл, рендер×темы, ввод, **механика режима** (уникальная
 логика), прогрессия, настройки, ошибки. Хвост «Property-фаззинг» (seed × конфиг ×
 инвариант) добирает до 1001 в режимах малой игровой поверхности — это valid
 property-тесты (фаззинг детерминированного ядра), не филлер; крупные режимы
-(bot/online/tetris/puzzle) закрыты почти целиком механикой. Образец:
+(bot/online/puzzle) закрыты почти целиком механикой. Образец:
 `test/scenarios/mode_scenarios_test.dart`.
 
 **Ось «код + платформа»** (`SCENARIOS_CODE_<platform>.md`: web, macos, android,
@@ -36,7 +36,7 @@ ios): по 1001 на платформу, ID `CODE-<PLATFORM>-0001…-1001`. Ра
 
 Общее: устойчивые ID между прогонами, каждый ~7-й помечен `[C]` (smoke), гибрид
 «генератор + образец». Регенерация всех каталогов: `python3 tools/gen_scenarios.py`
-(1 app + 13 mode + 4 platform = 18 каталогов × 1001).
+(1 app + 12 mode + 4 platform = 17 каталогов × 1001).
 
 ## Платформенные тест-планы (ось «платформа»)
 

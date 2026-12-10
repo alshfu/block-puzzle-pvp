@@ -43,7 +43,6 @@ const List<String> _routes = [
   '/memory-duel',
   '/coop',
   '/match3',
-  '/tetris',
   '/puzzle',
   '/online',
   '/leaderboard',

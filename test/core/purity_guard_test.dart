@@ -35,7 +35,6 @@ const _pureFiles = <String>[
   'lib/modes/memory_solo/memory_solo_puzzle.dart',
   'lib/modes/puzzle/puzzle_core.dart',
   'lib/modes/puzzle/puzzle_generator.dart',
-  'lib/modes/tetris/tetris_core.dart',
 ];
 
 /// Удаляет строковые литералы и комментарии, чтобы не ловить слова в тексте

@@ -1,4 +1,4 @@
-/// coop_screen.dart — экран режима «Co-op Tetris» (View).
+/// coop_screen.dart — экран режима «Co-op Blocks» (View).
 ///
 /// За что отвечает файл:
 ///   Тонкий View поверх [CoopNotifier]: высокое поле 10×20 (через
@@ -7,7 +7,7 @@
 ///   игрока ([HandView]) и оверлей итога. Логики нет — выбор/поворот/постановка
 ///   делегируются ViewModel; seed новой партии берётся из системного времени.
 ///
-/// Соответствие ROADMAP: § 5.4 (Co-op Tetris UI, hot-seat).
+/// Соответствие ROADMAP: § 5.4 (Co-op Blocks UI, hot-seat).
 library;
 
 import 'package:block_duel/core/core.dart';
@@ -39,7 +39,7 @@ bool _canRotate(CoopState s) {
 /// вертикальная раскладка (поле сверху, управление снизу).
 const double _coopSideBySideWidth = 720;
 
-/// Экран режима «Co-op Tetris».
+/// Экран режима «Co-op Blocks».
 class CoopScreen extends ConsumerStatefulWidget {
   /// Создаёт экран.
   const CoopScreen({super.key});
@@ -209,7 +209,7 @@ class _Header extends StatelessWidget {
         const SizedBox(width: 2),
         IconTitle(
           icon: Icons.grid_view_outlined,
-          text: 'Co-op Tetris',
+          text: 'Co-op Blocks',
           iconColor: tokens.p0,
           style: TextStyle(
             color: tokens.ink,
