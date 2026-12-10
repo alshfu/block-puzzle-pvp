@@ -6,6 +6,17 @@
 ///   уровня — треугольная (ROADMAP §8.2), подробную перебалансировку оставляем
 ///   на Фазу 8.
 ///
+/// Устойчивость разбора:
+///   [Profile.fromJson] терпим к типам: числа принимаются и как `int`, и как
+///   `double`/строка-число (Firestore и JS-хранилище отдают `num`), неверный
+///   тип отдельного поля заменяется дефолтом — одно битое поле не должно
+///   стирать весь прогресс. Приватные помощники `_asInt`/`_asString`.
+///
+/// Потраченная валюта:
+///   [Profile.coinsSpent]/[Profile.crystalsSpent] — монотонные счётчики всего
+///   потраченного. Нужны облачному слиянию (`mergeProfiles`), чтобы трата на
+///   одном устройстве не «возвращалась» при входе на другом.
+///
 /// Соответствие TS: `src/ui/storage/profile.ts` + `stats.ts`.
 library;
 
@@ -70,6 +81,12 @@ class Profile {
   /// Накопитель очков к кристаллу (1 кристалл за каждые 150 очков).
   final int scoreForCrystals;
 
+  /// Всего потрачено монет за всё время (монотонный счётчик, для слияния).
+  final int coinsSpent;
+
+  /// Всего потрачено кристаллов за всё время (монотонный счётчик).
+  final int crystalsSpent;
+
   /// Создаёт профиль.
   const Profile({
     required this.nick,
@@ -84,6 +101,8 @@ class Profile {
     this.onlineDraws = 0,
     this.crystals = 0,
     this.scoreForCrystals = 0,
+    this.coinsSpent = 0,
+    this.crystalsSpent = 0,
   });
 
   /// Профиль по умолчанию для нового игрока. Аватар — id иконки (`avatarIds`),
@@ -120,6 +139,8 @@ class Profile {
     int? onlineDraws,
     int? crystals,
     int? scoreForCrystals,
+    int? coinsSpent,
+    int? crystalsSpent,
   }) => Profile(
     nick: nick ?? this.nick,
     avatar: avatar ?? this.avatar,
@@ -133,6 +154,8 @@ class Profile {
     onlineDraws: onlineDraws ?? this.onlineDraws,
     crystals: crystals ?? this.crystals,
     scoreForCrystals: scoreForCrystals ?? this.scoreForCrystals,
+    coinsSpent: coinsSpent ?? this.coinsSpent,
+    crystalsSpent: crystalsSpent ?? this.crystalsSpent,
   );
 
   /// JSON-представление для хранилища.
@@ -149,21 +172,44 @@ class Profile {
     'onlineDraws': onlineDraws,
     'crystals': crystals,
     'scoreForCrystals': scoreForCrystals,
+    'coinsSpent': coinsSpent,
+    'crystalsSpent': crystalsSpent,
   };
 
-  /// Восстанавливает профиль из JSON; отсутствующие поля берутся из [initial].
+  /// Восстанавливает профиль из JSON. Отсутствующие поля и поля неверного
+  /// типа берутся из [initial]; числа принимаются как `int`/`double`/строка.
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
-    nick: json['nick'] as String? ?? initial.nick,
-    avatar: json['avatar'] as String? ?? initial.avatar,
-    xp: json['xp'] as int? ?? 0,
-    coins: json['coins'] as int? ?? 0,
-    gamesPlayed: json['gamesPlayed'] as int? ?? 0,
-    wins: json['wins'] as int? ?? 0,
-    id: json['id'] as String? ?? '',
-    crystals: json['crystals'] as int? ?? 0,
-    scoreForCrystals: json['scoreForCrystals'] as int? ?? 0,
-    onlineWins: json['onlineWins'] as int? ?? 0,
-    onlineLosses: json['onlineLosses'] as int? ?? 0,
-    onlineDraws: json['onlineDraws'] as int? ?? 0,
+    nick: _asString(json['nick'], initial.nick),
+    avatar: _asString(json['avatar'], initial.avatar),
+    xp: _asInt(json['xp']),
+    coins: _asInt(json['coins']),
+    gamesPlayed: _asInt(json['gamesPlayed']),
+    wins: _asInt(json['wins']),
+    id: _asString(json['id'], ''),
+    crystals: _asInt(json['crystals']),
+    scoreForCrystals: _asInt(json['scoreForCrystals']),
+    onlineWins: _asInt(json['onlineWins']),
+    onlineLosses: _asInt(json['onlineLosses']),
+    onlineDraws: _asInt(json['onlineDraws']),
+    coinsSpent: _asInt(json['coinsSpent']),
+    crystalsSpent: _asInt(json['crystalsSpent']),
   );
 }
+
+/// Неотрицательное целое из произвольного JSON-значения: `int`, `double`
+/// (усекается), строка-число; всё остальное (и NaN/бесконечность) → 0.
+int _asInt(Object? v) {
+  int out = 0;
+  if (v is int) {
+    out = v;
+  } else if (v is double) {
+    out = v.isFinite ? v.truncate() : 0;
+  } else if (v is String) {
+    out = int.tryParse(v) ?? double.tryParse(v)?.truncate() ?? 0;
+  }
+  return out < 0 ? 0 : out;
+}
+
+/// Непустая строка из JSON-значения, иначе [fallback].
+String _asString(Object? v, String fallback) =>
+    v is String && v.isNotEmpty ? v : fallback;

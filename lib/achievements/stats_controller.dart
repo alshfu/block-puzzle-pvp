@@ -5,6 +5,9 @@
 ///   офлайн-партий и онлайн-матчей наращивает счётчики, серии, очистки. Чистый
 ///   Riverpod `Notifier` с персистом в [SharedPreferences].
 ///
+///   Для тематических онлайн-ачивок ведёт победы по темам
+///   (`Stats.onlineWinsByTheme`).
+///
 /// Соответствие TS: `src/ui/storage/stats.ts` (applyMatch/applyOnlineMatch).
 library;
 
@@ -93,6 +96,14 @@ class StatsController extends Notifier<Stats> {
         ? state.onlineThemesPlayed
         : [...state.onlineThemesPlayed, themeId];
 
+    // Победы по темам (для on_th_*): +1 теме, в которой выиграли.
+    final winsByTheme = won
+        ? {
+            ...state.onlineWinsByTheme,
+            themeId: (state.onlineWinsByTheme[themeId] ?? 0) + 1,
+          }
+        : state.onlineWinsByTheme;
+
     // Соперник: запись до матча → обновлённая.
     final prevOp = state.onlineOpponents[opponentId];
     final isNewOpponent = prevOp == null;
@@ -155,6 +166,7 @@ class StatsController extends Notifier<Stats> {
         turnCount,
       ),
       onlineThemesPlayed: themes,
+      onlineWinsByTheme: winsByTheme,
       onlineOpponents: opponents,
       onlineUniqueOpponents:
           state.onlineUniqueOpponents + (isNewOpponent ? 1 : 0),

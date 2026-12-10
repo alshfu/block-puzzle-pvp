@@ -155,6 +155,20 @@ class QuestsController extends Notifier<QuestsState> {
     state = state.withPeriod(period, next);
     _persist(period, next);
   }
+
+  /// Сбрасывает недельные и сезонные квесты (полный сброс прогресса): свежие
+  /// наборы текущих периодов с нулевым прогрессом и без забранных наград.
+  void reset() {
+    final now = DateTime.now();
+    final weekly = QuestPeriodState.fresh(QuestPeriod.weekly, _weekKey(now));
+    final seasonal = QuestPeriodState.fresh(
+      QuestPeriod.seasonal,
+      _seasonKey(now),
+    );
+    state = QuestsState(weekly: weekly, seasonal: seasonal);
+    _persist(QuestPeriod.weekly, weekly);
+    _persist(QuestPeriod.seasonal, seasonal);
+  }
 }
 
 /// Провайдер ViewModel недельных/сезонных квестов.

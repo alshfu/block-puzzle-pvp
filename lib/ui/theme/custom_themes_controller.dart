@@ -162,6 +162,19 @@ class CustomThemesController extends Notifier<CustomThemesState> {
     state = state.copyWith(clearEquipped: true);
     _persist();
   }
+
+  /// Удаляет все кастомные темы и снимает разблокировку конструктора (полный
+  /// сброс прогресса).
+  void reset() {
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.remove(PrefKeys.customThemes);
+    prefs.remove(PrefKeys.themeBuilderUnlocked);
+    state = const CustomThemesState(
+      themes: [],
+      equippedId: null,
+      unlocked: false,
+    );
+  }
 }
 
 /// Провайдер ViewModel кастомных тем.

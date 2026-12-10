@@ -12,22 +12,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../achievements/achievements_controller.dart';
-import '../../achievements/stats_controller.dart';
 import '../../auth/auth_controller.dart';
-import '../../daily/daily_controller.dart';
-import '../../game/saved_game_store.dart';
 import '../../notifications/notification_prefs.dart';
 import '../../notifications/notification_prefs_controller.dart';
-import '../../online/uuid.dart';
 import '../../platform/build_flags.dart';
 import '../../platform/window_service.dart';
-import '../../profile/profile.dart';
 import '../../profile/profile_controller.dart';
+import '../../settings/progress_reset.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
-import '../../shop/inventory_controller.dart';
-import '../../shop/skins_controller.dart';
 import '../design_tokens.dart';
 import '../theme/custom_themes_controller.dart';
 import '../widgets/screen_scaffold.dart';
@@ -49,17 +42,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// Активная категория настроек (0 — Звук, 1 — Вид, 2 — Игра, 3 — Аккаунт).
   int _category = 0;
 
+  /// Запускает полный сброс прогресса (вся логика — в [ProgressReset]).
   void _resetAll() {
-    ref
-        .read(profileControllerProvider.notifier)
-        .replace(Profile.initial.copyWith(id: newUuidV4()));
-    ref.read(settingsControllerProvider.notifier).replace(Settings.initial);
-    ref.read(achievementsControllerProvider.notifier).reset();
-    ref.read(statsControllerProvider.notifier).reset();
-    ref.read(skinsControllerProvider.notifier).reset();
-    ref.read(inventoryControllerProvider.notifier).reset();
-    ref.read(dailyControllerProvider.notifier).resetToday();
-    ref.read(savedGameStoreProvider).clear();
+    ref.read(progressResetProvider).resetAll();
     setState(() => _confirmReset = false);
   }
 
@@ -403,7 +388,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       )
     else ...[
       Text(
-        'Удалит профиль, статистику, ачивки и сохранёнку. Необратимо.',
+        'Удалит профиль, статистику, ачивки, квесты, покупки, рекорды и '
+        'сохранёнку. Необратимо.',
         style: TextStyle(color: theme.bad, fontSize: 13),
       ),
       const SizedBox(height: 8),

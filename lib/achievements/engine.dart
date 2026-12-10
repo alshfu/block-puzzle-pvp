@@ -244,11 +244,18 @@ EngineResult processOnlineMatch(
     set('on_rival_$t', s.onlineMostVsSingleOpponent);
   }
 
-  if (m.won && m.themeId == 'neutral') set('on_th_neutral', s.onlineWins);
-  if (m.won && m.themeId == 'candy') set('on_th_candy', s.onlineWins);
-  if (m.won && m.themeId == 'night') set('on_th_night', s.onlineWins);
-  set('on_th_all3', s.onlineThemesPlayed.length);
-  if (m.won) set('on_th_all3_w', s.onlineThemesPlayed.length);
+  // Тематические: считаем победы ИМЕННО в этой теме (а не все онлайн-победы)
+  // и число встроенных тем, в которых есть хотя бы одна победа (а не просто
+  // сыгранных).
+  const builtInThemes = ['neutral', 'candy', 'night'];
+  for (final t in builtInThemes) {
+    set('on_th_$t', s.onlineWinsByTheme[t] ?? 0);
+  }
+  set('on_th_all3', builtInThemes.where(s.onlineThemesPlayed.contains).length);
+  set(
+    'on_th_all3_w',
+    builtInThemes.where((t) => (s.onlineWinsByTheme[t] ?? 0) > 0).length,
+  );
 
   for (final t in [2, 7, 14, 30, 100]) {
     set('on_d_$t', s.onlineConsecutiveDays);

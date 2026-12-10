@@ -10,6 +10,19 @@
 ///   Для разработчиков есть скрытый авто-игрок: [OnlineGameNotifier.pilotPlayTurn]
 ///   (зеркало офлайн-пилота, паритет с TS `PilotMode = "online"`).
 ///
+/// Reconnect (без изменений wire-протокола):
+///   • на один обрыв планируется ровно одна попытка (повторный `closed`, пока
+///     попытка уже запланирована, игнорируется);
+///   • счётчик попыток сбрасывается только после успешного `joined`, а не на
+///     `open` — иначе цикл «open → error → close» шёл бы бесконечно с
+///     минимальной задержкой;
+///   • после [maxReconnectAttempts] неудач подряд или фатальной ошибки сервера
+///     ([_fatalServerErrors]) попытки прекращаются, а состояние получает
+///     `connectionLost = true` + причину в `lastError`;
+///   • после конца матча reconnect не делается; ремач по мёртвому сокету не
+///     «зависает» молча — [OnlineGameNotifier.requestRematch] сообщает об
+///     ошибке.
+///
 /// Соответствие TS: `src/ui/online/useOnlineGame.ts`.
 library;
 
@@ -34,6 +47,27 @@ const Duration _reconnectBase = Duration(milliseconds: 500);
 /// Максимальная задержка reconnect.
 const Duration _reconnectMax = Duration(seconds: 30);
 
+/// Сколько неудачных попыток переподключения подряд допускается, прежде чем
+/// сдаться (с backoff 0.5→30 с это около полутора минут).
+const int maxReconnectAttempts = 8;
+
+/// Ошибки сервера на `hello`, после которых переподключаться бессмысленно
+/// (см. `server/room.ts`, `server/index.ts`). «slot already connected» сюда не
+/// входит: при быстром reconnect прежний сокет может ещё считаться живым.
+const Set<String> _fatalServerErrors = {
+  'invalid token',
+  'auth required',
+  'not a participant',
+  'invalid profile',
+  'room not initialised',
+};
+
+/// Текст для игрока: соединение не восстановилось.
+const String _lostText = 'Не удалось восстановить соединение с сервером';
+
+/// Текст для игрока: ремач невозможен — соединения нет.
+const String _rematchDeadText = 'Нет соединения с сервером — реванш недоступен';
+
 /// ViewModel онлайн-матча. Семейство по [OnlineMatchArgs] (комната + профиль).
 class OnlineGameNotifier extends Notifier<OnlineMatchState> {
   /// Ключ матча (комната + свой профиль).
@@ -45,6 +79,9 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
   Timer? _reconnect;
   int _attempt = 0;
   bool _disposed = false;
+
+  /// Reconnect прекращён окончательно (лимит попыток / фатальная ошибка).
+  bool _gaveUp = false;
   final math.Random _rng = math.Random();
 
   /// matchId, к которому относятся накопители матча (clears/multi/combo/perfect).
@@ -91,7 +128,7 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
     if (_disposed) return;
     switch (s) {
       case TransportStatus.open:
-        _attempt = 0;
+        // Счётчик попыток здесь НЕ сбрасываем — только после `joined`.
         state = state.copyWith(connected: true, clearError: true);
         _transport?.send({
           'type': 'hello',
@@ -106,19 +143,35 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
     }
   }
 
-  /// Планирует переподключение, пока матч не завершён.
+  /// Планирует переподключение, пока матч не завершён. Идемпотентно: если
+  /// попытка уже запланирована, повторный вызов ничего не делает.
   void _scheduleReconnect() {
-    if (_disposed) return;
+    if (_disposed || _gaveUp) return;
     final game = state.game;
     if (game != null && game.isOver) return; // матч окончен — не цепляемся
-    _reconnect?.cancel();
+    if (_reconnect?.isActive ?? false) return; // уже ждём попытку
+    if (_attempt >= maxReconnectAttempts) {
+      _giveUp(_lostText);
+      return;
+    }
     final backoffMs = math.min(
       _reconnectMax.inMilliseconds,
       _reconnectBase.inMilliseconds * (1 << _attempt),
     );
     final jitter = (backoffMs * 0.2 * _rng.nextDouble()).round();
-    _attempt = math.min(_attempt + 1, 16);
+    _attempt++;
     _reconnect = Timer(Duration(milliseconds: backoffMs + jitter), _connect);
+  }
+
+  /// Прекращает попытки переподключения и сообщает View причину [reason].
+  void _giveUp(String reason) {
+    _gaveUp = true;
+    _reconnect?.cancel();
+    state = state.copyWith(
+      connected: false,
+      connectionLost: true,
+      lastError: reason,
+    );
   }
 
   // ── Команды View ─────────────────────────────────────────────────────────
@@ -220,7 +273,20 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
   }
 
   /// Запрашивает ремач.
+  ///
+  /// Если соединения нет (после конца матча reconnect не делается), запрос
+  /// ушёл бы в никуда и кнопка «зависла» бы в ожидании — вместо этого
+  /// сообщаем об ошибке: `rematchYours` остаётся `false`, причина — в
+  /// `lastError`, `connectionLost = true`.
   void requestRematch() {
+    if (!state.connected) {
+      state = state.copyWith(
+        rematchYours: false,
+        connectionLost: true,
+        lastError: _rematchDeadText,
+      );
+      return;
+    }
     state = state.copyWith(rematchYours: true);
     _transport?.send({'type': 'rematch_request'});
   }
@@ -243,10 +309,12 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
         // Сброс накопителей — только при смене матча, НЕ на каждый reconnect.
         final freshMatch = game.matchId != _accMatchId;
         _accMatchId = game.matchId;
+        _attempt = 0; // сессия восстановлена — backoff с начала
         state = state.copyWith(
           game: game,
           you: (msg['you'] as num).toInt(),
           connected: true,
+          connectionLost: false,
           opponentLeft: false,
           clearOpponentTimeout: true,
           clearSelection: true,
@@ -316,7 +384,13 @@ class OnlineGameNotifier extends Notifier<OnlineMatchState> {
           rematchTheirs: msg['theirs'] as bool? ?? false,
         );
       case 'error':
-        state = state.copyWith(lastError: msg['reason'] as String?);
+        final reason = msg['reason'] as String?;
+        if (reason != null && _fatalServerErrors.contains(reason)) {
+          // Сервер отказал окончательно — переподключение не поможет.
+          _giveUp(reason);
+        } else {
+          state = state.copyWith(lastError: reason);
+        }
     }
   }
 }

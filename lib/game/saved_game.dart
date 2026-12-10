@@ -4,7 +4,9 @@
 ///   Полное состояние партии, достаточное для точного продолжения: режим,
 ///   доска, игроки с руками, чей ход, таймер и — главное — внутреннее состояние
 ///   мешков (очередь + счётчик + состояние PRNG). Последнее даёт
-///   детерминистичный resume 7-bag без replay по drawCounts.
+///   детерминистичный resume 7-bag без replay по drawCounts. Плюс накопители
+///   матча ([SavedGame.tally]): без них продолженная партия занижала бы
+///   статистику/ачивки/квесты, а разбивка очков не сходилась бы со счётом.
 ///
 /// Кодировка доски — 81 символ ('.'/'0'/'1'), как в golden-дампе.
 ///
@@ -13,6 +15,7 @@ library;
 
 import 'package:block_duel/core/core.dart';
 
+import 'game_state.dart' show MatchTally;
 import 'match_config.dart';
 
 /// Снимок состояния одного мешка для resume.
@@ -221,6 +224,10 @@ class SavedGame {
   /// после возврата становилась бы «на время». Null — старые сохранёнки.
   final SavedRules? rules;
 
+  /// Накопители матча игрока 0 на момент снимка. В старых сохранёнках поля
+  /// нет — тогда нули ([MatchTally.zero]).
+  final MatchTally tally;
+
   /// Правила для продолжения партии: сохранённые поверх `defaultConfig`, либо
   /// `defaultConfig` для старых сохранёнок (прежнее поведение).
   RuleConfig get ruleConfig => rules?.applyTo(defaultConfig) ?? defaultConfig;
@@ -238,6 +245,7 @@ class SavedGame {
     this.botRngState,
     this.forceRngState,
     this.rules,
+    this.tally = MatchTally.zero,
   });
 
   /// JSON-представление.
@@ -253,6 +261,7 @@ class SavedGame {
     if (botRngState != null) 'botRng': botRngState,
     if (forceRngState != null) 'forceRng': forceRngState,
     if (rules != null) 'rules': rules!.toJson(),
+    'tally': tally.toJson(),
   };
 
   /// Восстанавливает из JSON.
@@ -276,6 +285,9 @@ class SavedGame {
     rules: json['rules'] is Map
         ? SavedRules.fromJson((json['rules'] as Map).cast<String, dynamic>())
         : null,
+    tally: json['tally'] is Map
+        ? MatchTally.fromJson((json['tally'] as Map).cast<String, dynamic>())
+        : MatchTally.zero,
   );
 }
 

@@ -5,6 +5,9 @@
 ///   руку [HandView] и оверлей конца партии. Чистый View по MVVM: создаёт
 ///   стабильный [MatchConfig] один раз (включая seed), читает состояние из
 ///   [gameProvider] (ViewModel) и шлёт ему команды; игровой логики не содержит.
+///   Накопители матча читаются из `GameState.tally`, а итоги партии (награды,
+///   статистика, ачивки, квесты) считает `MatchSettler` — экран только
+///   запускает расчёт при завершении партии и показывает результат.
 ///
 /// Соответствие TS: `screens/GameScreen.tsx`. Blitz-таймер/force-place и
 /// результат-оверлей с XP — Фазы 3–4.
@@ -21,25 +24,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../achievements/achievement.dart';
-import '../../achievements/achievements_controller.dart';
-import '../../achievements/engine.dart';
-import '../../achievements/stats_controller.dart';
 import '../../audio/audio_service.dart';
 import '../../audio/sfx.dart';
-import '../../daily/daily.dart';
-import '../../daily/daily_controller.dart';
-import '../../feedback/rating_controller.dart';
 import '../../game/game_notifier.dart';
 import '../../game/game_state.dart';
 import '../../game/match_config.dart';
+import '../../game/match_settlement.dart';
 import '../../game/saved_game.dart';
 import '../../game/saved_game_store.dart';
 import '../../pilot/developer.dart';
-import '../../profile/profile_controller.dart';
-import '../../profile/xp_formula.dart';
-import '../../progression/season_pass_controller.dart';
-import '../../quests/quest.dart';
-import '../../quests/quests_controller.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
 import '../../shop/inventory_controller.dart';
@@ -172,18 +165,6 @@ class _GameScreenState extends ConsumerState<GameScreen>
   int _resultCoins = 0;
   int _resultStreak = 0;
   List<AchievementDef> _resultAchievements = const [];
-
-  // Накопители статистики текущего матча (ходы игрока 0 — «ты»).
-  int _matchClears = 0;
-  int _matchMaxMulti = 0;
-  int _matchBestCombo = 0;
-  bool _matchPerfect = false;
-
-  // Разбивка очков игрока 0 за матч (для экрана результата): база+placement /
-  // бонусы (комбо+мульти+скорость) / perfect.
-  int _matchBase = 0;
-  int _matchBonus = 0;
-  int _matchPerfectPts = 0;
 
   /// Активный power-up в режиме выбора клетки (палочка/бомба) или `null`.
   String? _activePowerup;
@@ -459,119 +440,29 @@ class _GameScreenState extends ConsumerState<GameScreen>
     });
   }
 
-  /// Накапливает статистику матча по ходам игрока 0 («ты»); сбрасывает на новой
-  /// партии (когда [moveSeq] обнулился).
-  void _accumulateMatch(GameState? prev, GameState next) {
-    if (prev != null && next.moveSeq < prev.moveSeq) {
-      _matchClears = 0;
-      _matchMaxMulti = 0;
-      _matchBestCombo = 0;
-      _matchPerfect = false;
-      _matchBase = 0;
-      _matchBonus = 0;
-      _matchPerfectPts = 0;
-    }
-    if (prev == null || next.moveSeq <= prev.moveSeq) return;
-    if (prev.current != 0) return; // считаем только свои ходы
-    _matchClears += next.lastClearCount;
-    if (next.lastClearCount > _matchMaxMulti) {
-      _matchMaxMulti = next.lastClearCount;
-    }
-    final combo = next.players[0].combo;
-    if (combo > _matchBestCombo) _matchBestCombo = combo;
-    if (next.lastPerfect) _matchPerfect = true;
-    // Разбивка очков последнего хода (для экрана результата).
-    _matchBase += next.lastBaseGain;
-    _matchBonus += next.lastBonusGain;
-    _matchPerfectPts += next.lastPerfectGain;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).extension<BlockDuelTheme>()!;
-    // Начисляем награды игроку 0 (человеку) при завершении партии — кроме
-    // зрительского bot×bot. Срабатывает один раз на переходе в gameOver.
+    // Итоги партии считает ViewModel-сервис [MatchSettler] (ровно один раз на
+    // партию); экран лишь запускает расчёт на переходе в gameOver и показывает
+    // результат.
     ref.listen(gameProvider(_config), (prev, next) {
       _playMoveSfx(prev, next);
       _playMoveEffects(prev, next);
-      _accumulateMatch(prev, next);
       final justEnded = (prev == null || !prev.gameOver) && next.gameOver;
-      if (justEnded && _config.mode != MatchMode.botvbot) {
-        final won = next.winner == 0;
-        final draw = next.winner == null;
-        final winner = draw ? -1 : (won ? 0 : 1);
-        // Сначала статистика (обновляет серию побед) — она нужна для XP-бонуса.
-        final stats = ref
-            .read(statsControllerProvider.notifier)
-            .recordOffline(
-              winner: winner,
-              matchClears: _matchClears,
-              maxMulti: _matchMaxMulti,
-              bestScore: next.players[0].score,
-            );
-        final xpBefore = ref.read(profileControllerProvider).xp;
-        // Множитель сложности: по уровню бота (vs Bot) либо нейтральный.
-        final diffMult = _config.mode == MatchMode.bot
-            ? diffMultForBot(_config.botLevel)
-            : 1.0;
-        final coins = ref
-            .read(profileControllerProvider.notifier)
-            .recordResult(
-              won: won,
-              draw: draw,
-              diffMult: diffMult,
-              winStreak: stats.currentWinStreak,
-            );
-        final fresh = ref
-            .read(achievementsControllerProvider.notifier)
-            .recordMatch(
-              MatchContext(
-                winner: winner,
-                hadPerfectClear: _matchPerfect,
-                maxMultiClear: _matchMaxMulti,
-                bestCombo: _matchBestCombo,
-                mode: _config.mode.name,
-                botLevel: _config.mode == MatchMode.bot
-                    ? _config.botLevel.name
-                    : null,
-                statsAfter: stats,
-                winStreak: stats.currentWinStreak,
-              ),
-            );
-        // Кристаллы за очки (1 за 150) — премиум-валюта для power-ups.
-        ref
-            .read(profileControllerProvider.notifier)
-            .earnCrystalsFromScore(next.players[0].score);
-        // Прирост XP за матч (награды + XP ачивок) — для экрана результата.
-        final gainedXp = ref.read(profileControllerProvider).xp - xpBefore;
-        // Сезонный пропуск (§ 10.4): прогресс по тому же XP.
-        ref.read(seasonPassControllerProvider.notifier).addXp(gainedXp);
-        // Счётчик матчей для запроса оценки (§ 11.5).
-        ref.read(ratingControllerProvider.notifier).recordMatch();
-        setState(() {
-          if (fresh.isNotEmpty) _toasts.addAll(fresh);
-          _resultXp = gainedXp;
-          _resultCoins = coins;
-          _resultAchievements = fresh;
-          _resultStreak = won && !draw ? stats.currentWinStreak : 0;
-        });
-        ref
-            .read(dailyControllerProvider.notifier)
-            .recordGame(DailyGameEvent(won: won && !draw, coinsEarned: coins));
-        // Недельные/сезонные квесты (ROADMAP § 8.4).
-        ref
-            .read(questsControllerProvider.notifier)
-            .recordEvent(
-              QuestEvent(
-                won: won && !draw,
-                perfect: _matchPerfect,
-                vsHardBot:
-                    _config.mode == MatchMode.bot &&
-                    _config.botLevel == BotLevel.hard,
-                clears: _matchClears,
-                winStreak: won && !draw ? stats.currentWinStreak : 0,
-              ),
-            );
+      if (justEnded) {
+        final result = ref.read(matchSettlerProvider).settle(_config);
+        if (result != null) {
+          setState(() {
+            if (result.achievements.isNotEmpty) {
+              _toasts.addAll(result.achievements);
+            }
+            _resultXp = result.xp;
+            _resultCoins = result.coins;
+            _resultAchievements = result.achievements;
+            _resultStreak = result.winStreak;
+          });
+        }
       }
       if (justEnded) {
         final audio = ref.read(audioServiceProvider);
@@ -826,9 +717,9 @@ class _GameScreenState extends ConsumerState<GameScreen>
                 achievements: _resultAchievements,
                 winStreak: _resultStreak,
                 solo: _config.isSolo,
-                baseGain: _matchBase,
-                bonusGain: _matchBonus,
-                perfectGain: _matchPerfectPts,
+                baseGain: state.tally.basePoints,
+                bonusGain: state.tally.bonusPoints,
+                perfectGain: state.tally.perfectPoints,
                 onNewGame: () {
                   _click();
                   vm.newGame();

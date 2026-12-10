@@ -328,19 +328,52 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
     final game = match.game;
 
     if (game == null) {
+      // Подключение окончательно не удалось (лимит попыток / отказ сервера):
+      // вместо вечного спиннера — причина и выход в меню.
+      final lost = match.connectionLost;
       return Scaffold(
         backgroundColor: theme.bg,
         body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(color: theme.p0),
-              const SizedBox(height: 16),
-              Text(
-                'Подключение к матчу…',
-                style: TextStyle(color: theme.muted, fontSize: 14),
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (lost)
+                  Icon(Icons.cloud_off_outlined, color: theme.bad, size: 40)
+                else
+                  CircularProgressIndicator(color: theme.p0),
+                const SizedBox(height: 16),
+                Text(
+                  lost
+                      ? 'Не удалось подключиться к матчу'
+                      : 'Подключение к матчу…',
+                  key: lost ? const Key('online-connect-failed') : null,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: lost ? theme.ink : theme.muted,
+                    fontSize: 14,
+                  ),
+                ),
+                if (lost) ...[
+                  if (match.lastError != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      match.lastError!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: theme.muted, fontSize: 12),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: () => context.go(_exitRoute),
+                    icon: const Icon(Icons.arrow_back),
+                    label: const Text('В меню'),
+                    style: TextButton.styleFrom(foregroundColor: theme.ink),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       );
@@ -385,7 +418,11 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                     theme: theme,
                     onMenu: () => context.go(_exitRoute),
                     onResign: game.isOver ? null : vm.resign,
-                    reconnecting: !match.connected && !game.isOver,
+                    reconnecting:
+                        !match.connected &&
+                        !game.isOver &&
+                        !match.connectionLost,
+                    connectionLost: match.connectionLost && !game.isOver,
                   );
                   final panel = <Widget>[
                     _Controls(
@@ -501,6 +538,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                     ? vm.cancelRematch()
                     : vm.requestRematch(),
                 onMenu: () => context.go(_exitRoute),
+                connectionError: match.connectionLost ? match.lastError : null,
               ),
             // Тосты о вновь разблокированных PvP-ачивках (поверх всего).
             ToastStack(
@@ -538,11 +576,15 @@ class _TopBar extends StatelessWidget {
   final VoidCallback? onResign;
   final bool reconnecting;
 
+  /// Соединение потеряно окончательно (попытки reconnect прекращены).
+  final bool connectionLost;
+
   const _TopBar({
     required this.theme,
     required this.onMenu,
     required this.onResign,
     required this.reconnecting,
+    this.connectionLost = false,
   });
 
   @override
@@ -570,6 +612,15 @@ class _TopBar extends StatelessWidget {
           Text(
             'Переподключение…',
             style: TextStyle(color: theme.muted, fontSize: 12),
+          ),
+        ],
+        if (connectionLost) ...[
+          Icon(Icons.cloud_off_outlined, color: theme.bad, size: 14),
+          const SizedBox(width: 6),
+          Text(
+            'Нет связи',
+            key: const Key('online-connection-lost'),
+            style: TextStyle(color: theme.bad, fontSize: 12),
           ),
         ],
         if (onResign != null) ...[

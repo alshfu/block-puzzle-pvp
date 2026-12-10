@@ -8,6 +8,11 @@
 ///   reconnect и редьюсеры живут в нотифайерах. Это делает границу мокаемой в
 ///   тестах ([FakeTransport] в тестовом коде).
 ///
+/// Контракт статуса: `closed` приходит РОВНО ОДИН РАЗ на транспорт. Обрыв
+/// соединения виден сразу из трёх мест (`ready` с ошибкой, `onError` и `onDone`
+/// потока) — раньше каждое слало своё `closed`, и нотифайер планировал
+/// reconnect дважды (backoff рос вчетверо за один обрыв).
+///
 /// Соответствие TS: низкоуровневая часть `src/ui/online/client.ts` (open/send/
 /// close поверх PartySocket).
 library;
@@ -52,6 +57,9 @@ class WsTransport implements ITransport {
   StreamSubscription<dynamic>? _sub;
   bool _closed = false;
 
+  /// Отправлен ли уже статус `closed` (он шлётся не более одного раза).
+  bool _closedEmitted = false;
+
   /// Создаёт транспорт и сразу подключается к [uri].
   WsTransport(this.uri) {
     _connect();
@@ -61,13 +69,13 @@ class WsTransport implements ITransport {
     _status.add(TransportStatus.connecting);
     final channel = WebSocketChannel.connect(uri);
     _channel = channel;
-    // ready завершится при успешном апгрейде; ошибки придут в onError.
+    // ready завершится при успешном апгрейде; при ошибке — закрываемся.
     channel.ready
         .then((_) {
-          if (!_closed) _status.add(TransportStatus.open);
+          if (!_closed && !_closedEmitted) _status.add(TransportStatus.open);
         })
         .catchError((_) {
-          if (!_closed) _status.add(TransportStatus.closed);
+          _emitClosed();
         });
     _sub = channel.stream.listen(
       (dynamic data) {
@@ -80,14 +88,18 @@ class WsTransport implements ITransport {
           }
         }
       },
-      onError: (_) {
-        if (!_closed) _status.add(TransportStatus.closed);
-      },
-      onDone: () {
-        if (!_closed) _status.add(TransportStatus.closed);
-      },
+      onError: (_) => _emitClosed(),
+      onDone: _emitClosed,
       cancelOnError: false,
     );
+  }
+
+  /// Сообщает об обрыве соединения — один раз, сколько бы источников
+  /// (`ready`/`onError`/`onDone`) о нём ни доложили.
+  void _emitClosed() {
+    if (_closed || _closedEmitted) return;
+    _closedEmitted = true;
+    _status.add(TransportStatus.closed);
   }
 
   @override
@@ -99,7 +111,7 @@ class WsTransport implements ITransport {
   @override
   void send(Map<String, dynamic> message) {
     final sink = _channel?.sink;
-    if (sink == null || _closed) return;
+    if (sink == null || _closed || _closedEmitted) return;
     sink.add(jsonEncode(message));
   }
 
