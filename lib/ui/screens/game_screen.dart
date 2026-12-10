@@ -803,7 +803,7 @@ class _NextPreview extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          'Дальше',
+          tr('Дальше'),
           style: TextStyle(
             color: theme.muted,
             fontSize: 11,
@@ -961,14 +961,14 @@ class _TopBar extends StatelessWidget {
         _IconButton(
           theme: theme,
           icon: Icons.arrow_back,
-          label: 'Меню',
+          label: tr('Меню'),
           onTap: () => context.go('/'),
         ),
         const Spacer(),
         _IconButton(
           theme: theme,
           icon: Icons.pause,
-          label: 'Пауза',
+          label: tr('Пауза'),
           onTap: onPause,
         ),
         const SizedBox(width: 8),
@@ -1366,7 +1366,7 @@ class _GameOverOverlay extends StatelessWidget {
               _IconButton(
                 theme: theme,
                 icon: Icons.arrow_back,
-                label: 'Меню',
+                label: tr('Меню'),
                 onTap: onMenu,
               ),
               const SizedBox(width: 12),

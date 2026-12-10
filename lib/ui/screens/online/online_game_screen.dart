@@ -761,7 +761,7 @@ class _TopBar extends StatelessWidget {
         _Chip(
           theme: theme,
           icon: Icons.arrow_back,
-          label: 'Меню',
+          label: tr('Меню'),
           onTap: onMenu,
         ),
         const Spacer(),
