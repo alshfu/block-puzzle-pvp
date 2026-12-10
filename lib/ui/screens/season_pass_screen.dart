@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../../profile/profile_controller.dart';
 import '../../progression/season_pass.dart';
 import '../../progression/season_pass_controller.dart';
@@ -40,7 +41,7 @@ class SeasonPassScreen extends ConsumerWidget {
     }
 
     return ScreenScaffold(
-      title: 'Сезонный пропуск',
+      title: tr('Сезонный пропуск'),
       theme: theme,
       onBack: () => context.go('/'),
       children: [
@@ -56,7 +57,10 @@ class SeasonPassScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Уровень ${pass.tier} / $seasonTiers',
+                tr('Уровень {tier} / {total}', {
+                  'tier': pass.tier,
+                  'total': seasonTiers,
+                }),
                 style: TextStyle(
                   color: theme.ink,
                   fontSize: 20,
@@ -84,14 +88,19 @@ class SeasonPassScreen extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(
                 pass.tier >= seasonTiers
-                    ? 'Пропуск пройден полностью'
-                    : 'XP: ${seasonXpInTier(pass.xp)} / $seasonXpPerTier до '
-                          'уровня ${pass.tier + 1}',
+                    ? tr('Пропуск пройден полностью')
+                    : tr('XP: {xp} / {perTier} до уровня {next}', {
+                        'xp': seasonXpInTier(pass.xp),
+                        'perTier': seasonXpPerTier,
+                        'next': pass.tier + 1,
+                      }),
                 style: TextStyle(color: theme.muted, fontSize: 12),
               ),
               const SizedBox(height: 4),
               Text(
-                'XP начисляется за матчи. Сезон — $seasonDays дней.',
+                tr('XP начисляется за матчи. Сезон — {days} дней.', {
+                  'days': seasonDays,
+                }),
                 style: TextStyle(color: theme.muted, fontSize: 11),
               ),
             ],
@@ -113,7 +122,10 @@ class SeasonPassScreen extends ConsumerWidget {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      'Нужно $seasonPremiumPrice кристаллов (у тебя $have)',
+                      tr('Нужно {price} кристаллов (у тебя {have})', {
+                        'price': seasonPremiumPrice,
+                        'have': have,
+                      }),
                     ),
                   ),
                 );
@@ -122,7 +134,11 @@ class SeasonPassScreen extends ConsumerWidget {
               ref.read(seasonPassControllerProvider.notifier).buyPremium();
             },
             icon: const Icon(Icons.workspace_premium),
-            label: Text('Купить премиум-трек — $seasonPremiumPrice кристаллов'),
+            label: Text(
+              tr('Купить премиум-трек — {price} кристаллов', {
+                'price': seasonPremiumPrice,
+              }),
+            ),
             style: FilledButton.styleFrom(
               backgroundColor: theme.p0,
               foregroundColor: theme.kind == Brightness.dark
@@ -137,7 +153,7 @@ class SeasonPassScreen extends ConsumerWidget {
               Icon(Icons.workspace_premium, color: theme.good, size: 18),
               const SizedBox(width: 6),
               Text(
-                'Премиум-трек активен',
+                tr('Премиум-трек активен'),
                 style: TextStyle(
                   color: theme.good,
                   fontWeight: FontWeight.w700,
@@ -150,21 +166,21 @@ class SeasonPassScreen extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                'Уровень',
+                tr('Уровень'),
                 style: TextStyle(color: theme.muted, fontSize: 11),
               ),
             ),
             Expanded(
               flex: 2,
               child: Text(
-                'Бесплатно',
+                tr('Бесплатно'),
                 style: TextStyle(color: theme.muted, fontSize: 11),
               ),
             ),
             Expanded(
               flex: 2,
               child: Text(
-                'Премиум',
+                tr('Премиум'),
                 style: TextStyle(color: theme.muted, fontSize: 11),
               ),
             ),
@@ -314,7 +330,9 @@ class _TierRow extends StatelessWidget {
     }
     return Semantics(
       button: claimable,
-      label: claimable ? 'Забрать награду уровня $tier' : null,
+      label: claimable
+          ? tr('Забрать награду уровня {tier}', {'tier': tier})
+          : null,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: claimable ? onClaim : null,

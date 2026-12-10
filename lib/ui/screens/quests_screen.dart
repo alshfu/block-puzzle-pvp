@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../daily/daily.dart' as daily;
 import '../../daily/daily_controller.dart';
+import '../../l10n/tr.dart';
 import '../../quests/quest.dart';
 import '../../quests/quests_controller.dart';
 import '../decor/theme_backdrop.dart';
@@ -58,7 +59,7 @@ class QuestsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'Квесты',
+                              tr('Квесты'),
                               style: TextStyle(
                                 color: tokens.ink,
                                 fontSize: 20,
@@ -79,10 +80,10 @@ class QuestsScreen extends ConsumerWidget {
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
                         ),
-                        tabs: const [
-                          Tab(text: 'День'),
-                          Tab(text: 'Неделя'),
-                          Tab(text: 'Сезон'),
+                        tabs: [
+                          Tab(text: tr('День')),
+                          Tab(text: tr('Неделя')),
+                          Tab(text: tr('Сезон')),
                         ],
                       ),
                       Expanded(
@@ -125,13 +126,13 @@ class _DailyTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        _Hint(tokens: tokens, text: 'Обновляются каждый день в 00:00.'),
+        _Hint(tokens: tokens, text: tr('Обновляются каждый день в 00:00.')),
         for (final id in state.questIds)
           if (daily.questById(id) case final q?)
             _QuestCard(
               tokens: tokens,
               icon: q.icon,
-              title: q.title,
+              title: tr(q.title),
               progress: state.progress[id] ?? 0,
               target: q.target,
               coins: q.reward,
@@ -156,8 +157,8 @@ class _PeriodTab extends ConsumerWidget {
     final state = ref.watch(questsControllerProvider).forPeriod(period);
     final ctrl = ref.read(questsControllerProvider.notifier);
     final hint = period == QuestPeriod.weekly
-        ? 'Обновляются раз в неделю.'
-        : 'Сезон длится 90 дней.';
+        ? tr('Обновляются раз в неделю.')
+        : tr('Сезон длится 90 дней.');
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
@@ -167,7 +168,7 @@ class _PeriodTab extends ConsumerWidget {
             _QuestCard(
               tokens: tokens,
               icon: q.icon,
-              title: q.title,
+              title: tr(q.title),
               progress: state.progress[id] ?? 0,
               target: q.target,
               coins: q.rewardCoins,
@@ -307,7 +308,7 @@ class _QuestCard extends StatelessWidget {
                         Icon(Icons.check_circle, size: 18, color: tokens.good),
                         const SizedBox(width: 6),
                         Text(
-                          'Награда получена',
+                          tr('Награда получена'),
                           style: TextStyle(
                             color: tokens.good,
                             fontSize: 13,
@@ -325,7 +326,7 @@ class _QuestCard extends StatelessWidget {
                             ? tokens.bg
                             : Colors.white,
                       ),
-                      label: const Text('Забрать награду'),
+                      label: Text(tr('Забрать награду')),
                     ),
             ),
           ],

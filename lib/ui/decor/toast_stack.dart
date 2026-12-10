@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../achievements/achievement.dart';
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import '../widgets/game_glyph.dart';
 
@@ -125,7 +126,10 @@ class _ToastItemState extends State<_ToastItem>
           padding: const EdgeInsets.only(bottom: 8),
           child: Semantics(
             liveRegion: true,
-            label: 'Достижение: ${a.title}. ${a.description}',
+            label: tr('Достижение: {title}. {description}', {
+              'title': tr(a.title),
+              'description': tr(a.description),
+            }),
             child: GestureDetector(
               onTap: _hide,
               child: Container(
@@ -166,7 +170,7 @@ class _ToastItemState extends State<_ToastItem>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            a.title,
+                            tr(a.title),
                             style: TextStyle(
                               color: t.ink,
                               fontSize: 13,
@@ -175,7 +179,7 @@ class _ToastItemState extends State<_ToastItem>
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            a.description,
+                            tr(a.description),
                             style: TextStyle(
                               color: t.muted,
                               fontSize: 10.5,

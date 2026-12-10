@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../../platform/build_flags.dart';
 import '../../profile/profile_controller.dart';
 import '../../shop/crystal_packs.dart';
@@ -44,7 +45,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     final profile = ref.watch(profileControllerProvider);
 
     return ScreenScaffold(
-      title: 'Магазин',
+      title: tr('Магазин'),
       theme: t,
       onBack: () => context.go('/'),
       children: [
@@ -55,20 +56,20 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
               theme: t,
               icon: Icons.monetization_on_outlined,
               value: '${profile.coins}',
-              tooltip: 'Монеты',
+              tooltip: tr('Монеты'),
             ),
             const SizedBox(width: 8),
             _Wallet(
               theme: t,
               icon: Icons.diamond_outlined,
               value: '${profile.crystals}',
-              tooltip: 'Кристаллы',
+              tooltip: tr('Кристаллы'),
             ),
           ],
         ),
         const SizedBox(height: 4),
         Text(
-          '1 кристалл за каждые 150 очков в партии',
+          tr('1 кристалл за каждые 150 очков в партии'),
           style: TextStyle(color: t.muted, fontSize: 11),
         ),
         const SizedBox(height: 14),
@@ -78,7 +79,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             _Tab(
               theme: t,
               icon: Icons.bolt,
-              label: 'Бонусы',
+              label: tr('Бонусы'),
               active: _tab == 0,
               onTap: () => setState(() => _tab = 0),
             ),
@@ -86,7 +87,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             _Tab(
               theme: t,
               icon: Icons.palette_outlined,
-              label: 'Скины',
+              label: tr('Скины'),
               active: _tab == 1,
               onTap: () => setState(() => _tab = 1),
             ),
@@ -96,7 +97,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
               _Tab(
                 theme: t,
                 icon: Icons.diamond_outlined,
-                label: 'Кристаллы',
+                label: tr('Кристаллы'),
                 active: _tab == 2,
                 onTap: () => setState(() => _tab = 2),
               ),
@@ -122,8 +123,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           theme: t,
           leading: Icon(powerUpIcon(p.id), size: 28, color: t.ink),
           ownedLabel: (inv[p.id] ?? 0) > 0 ? '×${inv[p.id]}' : null,
-          title: p.name,
-          description: '${p.description}\n${p.hint}',
+          title: tr(p.name),
+          description: '${tr(p.description)}\n${tr(p.hint)}',
           action: _BuyButton(
             theme: t,
             label: '${p.price}',
@@ -145,9 +146,9 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         _ShopCard(
           theme: t,
           leading: GameGlyph(s.icon, size: 28, color: t.ink),
-          ownedLabel: s.id == skins.equipped ? 'надет' : null,
-          title: s.name,
-          description: s.description,
+          ownedLabel: s.id == skins.equipped ? tr('надет') : null,
+          title: tr(s.name),
+          description: tr(s.description),
           action: _skinAction(t, s, skins, profile.coins, notifier),
         ),
     ];
@@ -160,8 +161,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     return [
       Text(
         purchases.available
-            ? 'Выбери пакет кристаллов'
-            : 'Оплата пока не подключена — пакеты появятся со сторами',
+            ? tr('Выбери пакет кристаллов')
+            : tr('Оплата пока не подключена — пакеты появятся со сторами'),
         style: TextStyle(color: t.muted, fontSize: 12),
       ),
       const SizedBox(height: 8),
@@ -169,13 +170,16 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         _ShopCard(
           theme: t,
           leading: Icon(Icons.diamond_outlined, size: 28, color: t.p1),
-          ownedLabel: pack.bestValue ? 'выгодно' : null,
+          ownedLabel: pack.bestValue ? tr('выгодно') : null,
           title:
-              '${pack.total} кристаллов'
+              '${pack.total} ${_crystalsWord(pack.total)}'
               '${pack.bonusCrystals > 0 ? '  +${pack.bonusPercent}%' : ''}',
           description: pack.bonusCrystals > 0
-              ? '${pack.baseCrystals} + ${pack.bonusCrystals} бонус'
-              : 'базовый пакет',
+              ? tr('{base} + {bonus} бонус', {
+                  'base': pack.baseCrystals,
+                  'bonus': pack.bonusCrystals,
+                })
+              : tr('базовый пакет'),
           action: _BuyButton(
             theme: t,
             label: pack.priceLabel,
@@ -193,9 +197,9 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     if (res.status == PurchaseStatus.success) {
       ref.read(profileControllerProvider.notifier).addCrystals(res.crystals);
     } else if (res.status == PurchaseStatus.unavailable) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Оплата пока не подключена')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr('Оплата пока не подключена'))));
     }
   }
 
@@ -208,14 +212,14 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   ) {
     if (s.id == skins.equipped) {
       return Text(
-        'в использовании',
+        tr('в использовании'),
         style: TextStyle(color: t.good, fontSize: 12),
       );
     }
     if (skins.unlocked.contains(s.id)) {
       return _BuyButton(
         theme: t,
-        label: 'Применить',
+        label: tr('Применить'),
         enabled: true,
         onTap: () => notifier.equip(s.id),
       );
@@ -229,6 +233,10 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     );
   }
 }
+
+/// Слово «кристалл» в форме числа [n] (на активном языке).
+String _crystalsWord(int n) =>
+    plural(n, one: 'кристалл', few: 'кристалла', many: 'кристаллов');
 
 /// Чип кошелька: иконка валюты + значение.
 class _Wallet extends StatelessWidget {

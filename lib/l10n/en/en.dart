@@ -10,12 +10,16 @@
 /// `{имя}` в ключе и значении должны совпадать.
 library;
 
+import 'achievements.dart';
 import 'common.dart';
 import 'menu_setup.dart';
 import 'modes.dart';
 import 'online_ui.dart';
 import 'profile_stats.dart';
+import 'quests_daily.dart';
+import 'shop.dart';
 import 'themes.dart';
+import 'tutorial_progression.dart';
 import 'widgets.dart';
 
 /// Полный английский словарь. Одинаковый ключ в двух частях — ошибка
@@ -33,4 +37,8 @@ const List<Map<String, String>> enParts = [
   enOnlineUi,
   enWidgets,
   enThemes,
+  enAchievements,
+  enQuestsDaily,
+  enShop,
+  enTutorialProgression,
 ];

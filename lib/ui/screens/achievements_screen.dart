@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import '../../achievements/achievement.dart';
 import '../../achievements/achievements_controller.dart';
 import '../../achievements/definitions.dart';
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import '../widgets/game_glyph.dart';
 import '../widgets/screen_scaffold.dart';
@@ -40,7 +41,10 @@ class AchievementsScreen extends ConsumerWidget {
     final unlockedCount = progress.values.where((p) => p.unlocked).length;
 
     return ScreenScaffold(
-      title: 'Достижения · $unlockedCount/${achievementDefinitions.length}',
+      title: tr('Достижения · {done}/{total}', {
+        'done': unlockedCount,
+        'total': achievementDefinitions.length,
+      }),
       theme: theme,
       onBack: () => context.go('/'),
       children: [
@@ -72,7 +76,7 @@ class AchievementsScreen extends ConsumerWidget {
         child: Row(
           children: [
             Text(
-              _categoryTitles[category]!.toUpperCase(),
+              tr(_categoryTitles[category]!).toUpperCase(),
               style: TextStyle(
                 color: theme.muted,
                 fontSize: 12,
@@ -119,15 +123,18 @@ class _AchievementTile extends StatelessWidget {
     final unlocked = progress.unlocked;
     final secret = def.hidden && !unlocked;
     final icon = def.icon;
-    final title = secret ? '???' : def.title;
-    final description = secret ? 'разблокируй, чтобы узнать' : def.description;
+    final title = secret ? '???' : tr(def.title);
+    final description = secret
+        ? tr('разблокируй, чтобы узнать')
+        : tr(def.description);
     final showBar = !secret && def.total > 1 && !unlocked;
     final current = progress.current.clamp(0, def.total);
 
     // Заблокированные не гасим через Opacity (падает контраст текста) —
     // приглушается только иконка; заголовок остаётся читаемым.
     return Semantics(
-      label: '$title. $description. ${unlocked ? 'получено' : 'не получено'}',
+      label:
+          '$title. $description. ${unlocked ? tr('получено') : tr('не получено')}',
       excludeSemantics: true,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -265,7 +272,10 @@ class _OverallCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Получено $unlocked из $total',
+                  tr('Получено {unlocked} из {total}', {
+                    'unlocked': unlocked,
+                    'total': total,
+                  }),
                   style: TextStyle(
                     color: theme.ink,
                     fontSize: 15,
