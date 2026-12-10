@@ -33,6 +33,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../audio/audio_service.dart';
 import '../../audio/sfx.dart';
+import '../../l10n/tr.dart';
 import '../../modes/puzzle/puzzle_core.dart';
 import '../../modes/puzzle/puzzle_notifier.dart';
 import '../../modes/puzzle/puzzle_pieces.dart';
@@ -304,7 +305,7 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen>
                         children: [
                           IconButton(
                             onPressed: () => context.go('/'),
-                            tooltip: 'Назад',
+                            tooltip: tr('Назад'),
                             icon: Icon(Icons.arrow_back, color: theme.ink),
                           ),
                           const SizedBox(width: 4),
@@ -312,7 +313,7 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen>
                             child: Semantics(
                               header: true,
                               child: Text(
-                                'Силуэты',
+                                tr('Силуэты'),
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: theme.ink,
@@ -332,8 +333,10 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen>
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                         children: [
                           Text(
-                            'Собери силуэт из выданных фигур. Ставить можно '
-                            'только внутри контура.',
+                            tr(
+                              'Собери силуэт из выданных фигур. Ставить можно '
+                              'только внутри контура.',
+                            ),
                             style: TextStyle(color: theme.muted, fontSize: 13),
                           ),
                           const SizedBox(height: 10),
@@ -402,7 +405,7 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen>
                 children: [
                   _PlayTopBar(
                     theme: theme,
-                    title: state.def.name,
+                    title: tr(state.def.name),
                     moves: state.movesUsed,
                     budget: puzzleMoveBudget(state.def),
                     elapsed: _elapsed,
@@ -532,7 +535,10 @@ class _CampaignSummary extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                'Решено: ${progress.solvedCount} / ${progress.totalCount}',
+                tr('Решено: {solved} / {total}', {
+                  'solved': progress.solvedCount,
+                  'total': progress.totalCount,
+                }),
                 style: TextStyle(color: theme.ink, fontWeight: FontWeight.w700),
               ),
               Row(
@@ -583,9 +589,11 @@ class _ChapterSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final locked = !chapter.unlocked;
     final note = locked
-        ? 'Откроется, когда в главе ${chapter.number - 1} будет решено ещё '
-              '${chapter.solvesToUnlock}'
-        : chapter.chapter.subtitle;
+        ? tr('Откроется, когда в главе {chapter} будет решено ещё {n}', {
+            'chapter': chapter.number - 1,
+            'n': chapter.solvesToUnlock,
+          })
+        : tr(chapter.chapter.subtitle);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -600,7 +608,10 @@ class _ChapterSection extends StatelessWidget {
               child: Semantics(
                 header: true,
                 child: Text(
-                  'Глава ${chapter.number}. ${chapter.chapter.title}',
+                  tr('Глава {n}. {title}', {
+                    'n': chapter.number,
+                    'title': tr(chapter.chapter.title),
+                  }),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -679,11 +690,13 @@ class _PuzzleCard extends StatelessWidget {
     final best = level.solved && level.bestScore > 0
         ? '${level.bestScore}'
               '${level.bestTimeSeconds > 0 ? ' · ${_fmt(level.bestTimeSeconds)}' : ''}'
-        : '${def.pieceCount} фигур';
+        : '${def.pieceCount} '
+              '${plural(def.pieceCount, one: 'фигура', few: 'фигуры', many: 'фигур')}';
+    final name = tr(def.name);
     return Semantics(
       button: true,
       enabled: !locked,
-      label: locked ? '${def.name}, закрыт' : def.name,
+      label: locked ? tr('{name}, закрыт', {'name': name}) : name,
       child: Material(
         color: theme.panel,
         borderRadius: BorderRadius.circular(theme.cardRadius),
@@ -711,7 +724,7 @@ class _PuzzleCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    def.name,
+                    name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -791,7 +804,7 @@ class _SidePanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Фигуры (${state.hand.length})',
+            tr('Фигуры ({n})', {'n': state.hand.length}),
             style: TextStyle(
               color: theme.muted,
               fontSize: 11,
@@ -814,7 +827,7 @@ class _SidePanel extends StatelessWidget {
                 ),
               if (state.hand.isEmpty)
                 Text(
-                  '— рука пуста —',
+                  tr('— рука пуста —'),
                   style: TextStyle(color: theme.muted, fontSize: 12),
                 ),
             ],
@@ -829,14 +842,14 @@ class _SidePanel extends StatelessWidget {
               _ActBtn(
                 theme: theme,
                 icon: Icons.rotate_right,
-                label: 'Поворот',
+                label: tr('Поворот'),
                 onTap: onRotate,
               ),
               const SizedBox(width: 8),
               _ActBtn(
                 theme: theme,
                 icon: Icons.undo,
-                label: 'Отмена',
+                label: tr('Отменить ход'),
                 onTap: onUndo,
               ),
             ],
@@ -847,23 +860,25 @@ class _SidePanel extends StatelessWidget {
               _ActBtn(
                 theme: theme,
                 icon: Icons.lightbulb_outline,
-                label: 'Подсказка',
+                label: tr('Подсказка'),
                 onTap: onHint,
               ),
               const SizedBox(width: 8),
               _ActBtn(
                 theme: theme,
                 icon: Icons.refresh,
-                label: 'Заново',
+                label: tr('Заново'),
                 onTap: onReset,
               ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            'Клавиши: 1–9 / Tab — фигура · R — поворот · стрелки — курсор · '
-            'Enter / пробел — поставить · U — отмена · H — подсказка · '
-            'Esc — назад',
+            tr(
+              'Клавиши: 1–9 / Tab — фигура · R — поворот · стрелки — курсор · '
+              'Enter / пробел — поставить · U — отмена · H — подсказка · '
+              'Esc — назад',
+            ),
             style: TextStyle(color: theme.muted, fontSize: 11),
           ),
         ],
@@ -914,7 +929,7 @@ class _HintBanner extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                text,
+                tr(text),
                 style: TextStyle(color: theme.ink, fontSize: 12),
               ),
             ),
@@ -1079,7 +1094,7 @@ class _PlayTopBar extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'К списку',
+            tooltip: tr('К списку'),
             onPressed: onBack,
             icon: Icon(Icons.arrow_back, color: theme.ink),
           ),
@@ -1099,11 +1114,15 @@ class _PlayTopBar extends StatelessWidget {
           Icon(Icons.timer_outlined, size: 14, color: theme.muted),
           const SizedBox(width: 3),
           Text(
-            '${_fmt(elapsed)}   ходы $moves/$budget',
+            tr('{time}   ходы {moves}/{budget}', {
+              'time': _fmt(elapsed),
+              'moves': moves,
+              'budget': budget,
+            }),
             style: TextStyle(color: theme.muted, fontSize: 12),
           ),
           IconButton(
-            tooltip: 'Заново',
+            tooltip: tr('Заново'),
             onPressed: onRestart,
             icon: Icon(Icons.refresh, color: theme.ink),
           ),
@@ -1144,7 +1163,7 @@ class _WinOverlay extends StatelessWidget {
               children: [
                 IconTitle(
                   icon: Icons.celebration_outlined,
-                  text: 'Силуэт собран!',
+                  text: tr('Силуэт собран!'),
                   center: true,
                   iconColor: theme.p0,
                   style: TextStyle(
@@ -1170,7 +1189,10 @@ class _WinOverlay extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Счёт: $score   ·   Время: ${_fmt(elapsed)}',
+                  tr('Счёт: {score}   ·   Время: {time}', {
+                    'score': score,
+                    'time': _fmt(elapsed),
+                  }),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: theme.muted, fontSize: 16),
                 ),
@@ -1190,7 +1212,7 @@ class _WinOverlay extends StatelessWidget {
                           vertical: 14,
                         ),
                       ),
-                      child: const Text('К списку'),
+                      child: Text(tr('К списку')),
                     ),
                     if (onNext != null)
                       FilledButton(
@@ -1202,7 +1224,7 @@ class _WinOverlay extends StatelessWidget {
                             vertical: 14,
                           ),
                         ),
-                        child: const Text('Следующий'),
+                        child: Text(tr('Следующий')),
                       ),
                   ],
                 ),

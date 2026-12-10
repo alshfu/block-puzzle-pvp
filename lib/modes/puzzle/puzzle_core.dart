@@ -59,12 +59,12 @@ class PuzzlePlacement {
     final shapeId = json['s'];
     final rawCells = json['c'];
     if (shapeId is! String || rawCells is! List) {
-      throw const FormatException('PuzzlePlacement: ожидались поля "s" и "c"');
+      throw const FormatException('PuzzlePlacement: ожидались поля "s" и "c"'); // l10n-ignore
     }
     final cells = <Coord>[];
     for (final pair in rawCells) {
       if (pair is! List || pair.length != 2) {
-        throw FormatException('PuzzlePlacement "$shapeId": клетка не [r, c]');
+        throw FormatException('PuzzlePlacement "$shapeId": клетка не [r, c]'); // l10n-ignore
       }
       cells.add(Coord(_jsonInt(pair[0], 'r'), _jsonInt(pair[1], 'c')));
     }
@@ -79,13 +79,13 @@ int _jsonInt(Object? value, String field) {
   if (value is double && value.isFinite && value == value.truncateToDouble()) {
     return value.toInt();
   }
-  throw FormatException('PuzzleDef: поле "$field" не целое число ($value)');
+  throw FormatException('PuzzleDef: поле "$field" не целое число ($value)'); // l10n-ignore
 }
 
 /// Строка из JSON-значения либо [FormatException].
 String _jsonString(Object? value, String field) {
   if (value is String) return value;
-  throw FormatException('PuzzleDef: поле "$field" не строка ($value)');
+  throw FormatException('PuzzleDef: поле "$field" не строка ($value)'); // l10n-ignore
 }
 
 /// Описание уровня-силуэта.
@@ -164,17 +164,17 @@ class PuzzleDef {
         width > puzzleMaxGridSide ||
         height > puzzleMaxGridSide) {
       throw FormatException(
-        'PuzzleDef: недопустимый размер сетки $width×$height',
+        'PuzzleDef: недопустимый размер сетки $width×$height', // l10n-ignore
       );
     }
     final rawSolution = json['solution'];
     if (rawSolution is! List) {
-      throw FormatException('PuzzleDef "$id": поле "solution" не список');
+      throw FormatException('PuzzleDef "$id": поле "solution" не список'); // l10n-ignore
     }
     final solution = <PuzzlePlacement>[];
     for (final p in rawSolution) {
       if (p is! Map) {
-        throw FormatException('PuzzleDef "$id": постановка не объект');
+        throw FormatException('PuzzleDef "$id": постановка не объект'); // l10n-ignore
       }
       solution.add(PuzzlePlacement.fromJson(Map<String, dynamic>.from(p)));
     }
@@ -190,32 +190,32 @@ class PuzzleDef {
       'difficulty',
     );
     if (solution.isEmpty) {
-      throw FormatException('PuzzleDef "$id": пустое решение');
+      throw FormatException('PuzzleDef "$id": пустое решение'); // l10n-ignore
     }
     final covered = <Coord>{};
     for (final p in solution) {
       if (!puzzleBaseShapes.containsKey(p.shapeId)) {
         throw FormatException(
-          'PuzzleDef "$id": неизвестная фигура "${p.shapeId}"',
+          'PuzzleDef "$id": неизвестная фигура "${p.shapeId}"', // l10n-ignore
         );
       }
       for (final cell in p.cells) {
         if (cell.r < 0 || cell.r >= height || cell.c < 0 || cell.c >= width) {
           throw FormatException(
-            'PuzzleDef "$id": клетка (${cell.r},${cell.c}) '
+            'PuzzleDef "$id": клетка (${cell.r},${cell.c}) ' // l10n-ignore
             'фигуры "${p.shapeId}" вне сетки $width×$height',
           );
         }
         if (!covered.add(cell)) {
           throw FormatException(
-            'PuzzleDef "$id": клетка (${cell.r},${cell.c}) покрыта дважды '
+            'PuzzleDef "$id": клетка (${cell.r},${cell.c}) покрыта дважды ' // l10n-ignore
             '(наложение фигур)',
           );
         }
       }
       if (!puzzleCellsMatchShape(p.shapeId, p.cells)) {
         throw FormatException(
-          'PuzzleDef "$id": клетки не образуют фигуру "${p.shapeId}"',
+          'PuzzleDef "$id": клетки не образуют фигуру "${p.shapeId}"', // l10n-ignore
         );
       }
     }
@@ -259,7 +259,7 @@ T _enumByName<T extends Enum>(List<T> values, String name, String field) {
   for (final v in values) {
     if (v.name == name) return v;
   }
-  throw FormatException('PuzzleDef: недопустимое $field «$name»');
+  throw FormatException('PuzzleDef: недопустимое $field «$name»'); // l10n-ignore
 }
 
 /// Создаёт пустое поле [height]×[width].

@@ -115,7 +115,7 @@ PuzzleDef _tiled({
   for (final entry in groups.entries) {
     final shapeId = puzzleShapeIdOf(entry.value);
     if (shapeId == null) {
-      throw StateError('puzzle_pack: "$id" — буква "${entry.key}" не фигура');
+      throw StateError('puzzle_pack: "$id" — буква "${entry.key}" не фигура'); // l10n-ignore
     }
     solution.add(PuzzlePlacement(shapeId: shapeId, cells: entry.value));
   }
