@@ -132,6 +132,11 @@ flutter_native_splash:
 flutter:
   uses-material-design: true
 
+  # Кадры эмоций маскотов Авто-шоу (котик против альпаки), нарезаны
+  # tools/slice_emotes.py из листов-скетчей.
+  assets:
+    - assets/showcase/
+
   # Шрифты бандлятся локально (offline/PWA, без FOUT). Имена family должны
   # 1:1 совпадать с fontDisplay/fontMono в BlockDuelTheme (themes.ts).
   # Bricolage/Fredoka/Baloo2/Oswald — variable (ось wght покрывает начертания);

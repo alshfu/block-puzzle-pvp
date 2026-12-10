@@ -12,7 +12,9 @@
 ///   цель партии — отрыв в [_showcaseLeadToWin] очков (досрочная победа,
 ///   считает ViewModel по `MatchConfig.leadToWin`), ровный темп — один ход в
 ///   [_showcaseMoveDelay], и ряд «на подходе» ([_UpcomingRow]) с руками обоих
-///   ИИ и следующей фигурой из мешка. [_GoalBar] показывает прогресс отрыва.
+///   ИИ и следующей фигурой из мешка. Там же — маскоты «котики против
+///   альпак» ([_Mascot]): после каждого хода их эмоции пересчитывает
+///   `reactToMove` (lib/showcase/emotions.dart). [_GoalBar] показывает прогресс отрыва.
 ///
 /// Соответствие ROADMAP: дополнительный showcase-режим (вне § 1–11; промо).
 library;
@@ -30,6 +32,7 @@ import '../../game/match_config.dart';
 import '../../online/challenge_notifier.dart';
 import '../../online/online_models.dart';
 import '../../showcase/broadcast.dart';
+import '../../showcase/emotions.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
 import '../widgets/board_view.dart';
@@ -70,7 +73,7 @@ const int _showcaseLeadToWin = 500;
 
 /// Подписи игроков в кадре. Кадр Авто-шоу англоязычный: это контент для
 /// международной аудитории (эфиры, Shorts); диалоги оператора — на русском.
-const List<String> _showcaseNames = ['AI 1', 'AI 2'];
+const List<String> _showcaseNames = ['Cats', 'Alpacas'];
 
 /// Адрес игры в подписи под доской (призыв для зрителя).
 const String _showcasePlayUrl = 'alshfu.github.io/block-puzzle-pvp';
@@ -96,6 +99,9 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
   Timer? _restart;
   bool _recording = false;
   bool _streaming = false;
+
+  /// Эмоции маскотов (котик — игрок 0, альпака — игрок 1).
+  MascotMoods _moods = MascotMoods.initial;
 
   /// Сколько зрителей ждут в очереди (режим ведущего; для подписи в кадре).
   int _waiting = 0;
@@ -172,9 +178,46 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
         _seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
         _config = _makeConfig(_seed);
         _restart = null;
+        _moods = MascotMoods.initial;
       });
       ref.invalidate(gameProvider(old));
     });
+  }
+
+  /// Пересчитывает эмоции маскотов после хода (или конца партии без хода —
+  /// тупик). Логика выбора — в [reactToMove]; здесь только сбор события.
+  void _updateMoods(GameState? prev, GameState next) {
+    if (prev == null) return;
+    final moved = next.moveSeq > prev.moveSeq;
+    final justOver = next.gameOver && !prev.gameOver;
+    if (!moved && !justOver) return;
+    final mover = prev.current;
+    setState(() {
+      _moods = reactToMove(
+        _moods,
+        MoveEvent(
+          mover: mover,
+          clears: moved ? next.lastClearCount : 0,
+          perfect: moved && next.lastPerfect,
+          combo: next.players[mover].combo,
+          scores: [next.players[0].score, next.players[1].score],
+          leadToWin: _lead,
+          gameOver: next.gameOver,
+          winner: next.winner,
+        ),
+      );
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Прогреваем кадры эмоций, чтобы первая смена не мигала пустотой.
+    for (final player in [0, 1]) {
+      for (final emotion in Emotion.values) {
+        precacheImage(AssetImage(emotionAsset(player, emotion)), context);
+      }
+    }
   }
 
   /// Реакция на очередь зрителей (режим ведущего): счётчик ожидающих и уход
@@ -340,6 +383,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
 
     // Авто-перезапуск партии по окончании.
     ref.listen(gameProvider(_config), (prev, next) {
+      _updateMoods(prev, next);
       if (next.gameOver && (prev == null || !prev.gameOver)) {
         _scheduleRestart();
       }
@@ -389,7 +433,11 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                         const SizedBox(height: 8),
                         _GoalBar(state: state, tokens: tokens, lead: _lead),
                         const SizedBox(height: 8),
-                        _UpcomingRow(state: state, tokens: tokens),
+                        _UpcomingRow(
+                          state: state,
+                          tokens: tokens,
+                          moods: _moods,
+                        ),
                       ],
                       const SizedBox(height: 10),
                       Expanded(
@@ -512,11 +560,11 @@ class _LiveHeaderState extends State<_LiveHeader>
   Widget build(BuildContext context) {
     final t = widget.tokens;
     // «LIVE» — только при реальном эфире, «REC» — при записи клипа; в покое
-    // честное «AI vs AI» приглушённым цветом без пульсации.
+    // слоган шоу приглушённым цветом без пульсации.
     final active = widget.streaming || widget.recording;
     final label = widget.streaming
         ? 'LIVE'
-        : (widget.recording ? 'REC' : 'AI vs AI');
+        : (widget.recording ? 'REC' : 'CUTENESS vs MAYHEM');
     final color = active ? t.bad : t.muted;
     // Кадр 9:16 на низком окне бывает уже шапки — ужимаем, а не переполняем.
     return FittedBox(
@@ -626,7 +674,14 @@ class _UpcomingRow extends StatelessWidget {
   final GameState state;
   final BlockDuelTheme tokens;
 
-  const _UpcomingRow({required this.state, required this.tokens});
+  /// Эмоции маскотов (кадр рядом с рукой каждого игрока).
+  final MascotMoods moods;
+
+  const _UpcomingRow({
+    required this.state,
+    required this.tokens,
+    required this.moods,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -647,9 +702,14 @@ class _UpcomingRow extends StatelessWidget {
         ? state.nextPieces[player]
         : null;
     final active = !state.gameOver && state.current == player;
+    final pieces = Expanded(child: _pieces(player, hand, next));
+    final mascot = _Mascot(
+      asset: emotionAsset(player, moods.emotions[player]),
+      borderColor: active ? tokens.playerColor(player) : tokens.line,
+    );
     return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      height: _mascotSize + 12,
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: tokens.bg.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(10),
@@ -657,32 +717,102 @@ class _UpcomingRow extends StatelessWidget {
           color: active ? tokens.playerColor(player) : tokens.line,
         ),
       ),
+      // Маскоты смотрят друг на друга через центр кадра: котик слева,
+      // альпака справа, руки фигур — между ними.
+      child: Row(children: player == 0 ? [mascot, pieces] : [pieces, mascot]),
+    );
+  }
+
+  /// Рука игрока и приглушённая следующая фигура (ужимаются под ширину).
+  Widget _pieces(int player, List<PieceInstance> hand, PieceType? next) {
+    // Две строки вместо одной: рядом с маскотом мало ширины, а фигуры
+    // должны читаться в эфире. FittedBox ужимает блок целиком на узких окнах.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Row(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final piece in hand)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: MiniPiece(
-                  cells: piece.cells,
-                  owner: player,
-                  cellSize: 11,
-                ),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final piece in hand)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: MiniPiece(
+                      cells: piece.cells,
+                      owner: player,
+                      cellSize: 10,
+                    ),
+                  ),
+              ],
+            ),
             if (next != null) ...[
-              Icon(Icons.chevron_left_rounded, size: 16, color: tokens.muted),
-              Opacity(
-                opacity: 0.45,
-                child: MiniPiece(
-                  cells: baseShapes[next]!,
-                  owner: player,
-                  cellSize: 11,
-                ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'next ',
+                    style: TextStyle(
+                      color: tokens.muted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Opacity(
+                    opacity: 0.55,
+                    child: MiniPiece(
+                      cells: baseShapes[next]!,
+                      owner: player,
+                      cellSize: 7,
+                    ),
+                  ),
+                ],
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Сторона кадра маскота в ряду «на подходе».
+const double _mascotSize = 78;
+
+/// Кадр эмоции маскота: скруглённая «наклейка» с плавной сменой кадра.
+class _Mascot extends StatelessWidget {
+  /// Путь к кадру эмоции.
+  final String asset;
+
+  /// Цвет рамки (цвет игрока на его ходу).
+  final Color borderColor;
+
+  const _Mascot({required this.asset, required this.borderColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: _mascotSize,
+      height: _mascotSize,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: Tween<double>(begin: 0.8, end: 1).animate(animation),
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: Image.asset(
+          asset,
+          key: ValueKey(asset),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
         ),
       ),
     );
