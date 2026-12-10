@@ -1,10 +1,26 @@
+/**
+ * lobby.ts — quickmatch-лобби (`/parties/lobby/main`): очередь и подбор пар.
+ *
+ * Игрок шлёт `queue` (профиль + необязательный `auth`), сервер ставит его в
+ * FIFO-очередь и, как только набирается пара, создаёт комнату и рассылает
+ * `matched` с одноразовыми токенами слотов. Долго ждущим — `bot_fallback`.
+ *
+ * Hardening перед Steam:
+ *   - личность: профиль проходит через `Authenticator` (режим AUTH_MODE);
+ *     проверенный токен заменяет id на `steam:…`/`fb:…`, id с этими
+ *     префиксами от клиента без проверки отклоняются;
+ *   - один id — одно место в очереди: новая постановка вытесняет старую,
+ *     и игрок никогда не матчится сам с собой.
+ */
 import type {
   LobbyClient2Server,
   LobbyServer2Client,
   OnlineProfile,
 } from "../party/protocol";
 import { randomUUID } from "node:crypto";
+import { Authenticator, type AuthResolution } from "./auth";
 import { isValidProfile, RateLimiter } from "./limits";
+import type { CreateMatchFn, MatchedExt, MatchMeta } from "./protocol_ext";
 import type { Conn } from "./types";
 
 const BOT_FALLBACK_AFTER_MS = 25_000;
@@ -12,46 +28,98 @@ const BOT_FALLBACK_AFTER_MS = 25_000;
 /** Потолок очереди (M2): защита от безграничного роста при флуде постановок. */
 const MAX_QUEUE = 500;
 
+/** Причина, с которой вытесняется старая постановка того же id. */
+export const LOBBY_ERR_REPLACED = "queued from another session";
+
 interface QueueEntry {
   conn: Conn;
   profile: OnlineProfile;
+  verified: boolean;
   enqueuedAt: number;
+}
+
+export interface LobbyOptions {
+  /** Политика личности. По умолчанию — `off` (id от клиента, как раньше). */
+  auth?: Authenticator;
 }
 
 export class Lobby {
   private queue: QueueEntry[] = [];
   private tickTimer: NodeJS.Timeout | null = null;
   private limiter = new RateLimiter();
+  private readonly auth: Authenticator;
+  /** conn → номер идущей проверки токена (защита от гонок cancel/close). */
+  private pending = new WeakMap<Conn, number>();
+  private pendingSeq = 0;
 
   constructor(
-    private onCreateMatch: (
-      a: OnlineProfile,
-      b: OnlineProfile,
-      tokenA: string,
-      tokenB: string,
-    ) => string,
-  ) {}
+    private onCreateMatch: CreateMatchFn,
+    opts: LobbyOptions = {},
+  ) {
+    this.auth = opts.auth ?? new Authenticator("off");
+  }
+
+  /** Длина очереди (для метрик и тестов). */
+  get size(): number {
+    return this.queue.length;
+  }
 
   handleConnection(conn: Conn): void {
     conn.on("message", (data) => {
       if (!this.limiter.allow(conn)) return; // H4: дропаем флуд
-      let msg: LobbyClient2Server;
+      let msg: LobbyClient2Server & { auth?: unknown };
       try {
         msg = JSON.parse(String(data));
       } catch {
         return;
       }
       if (msg === null || typeof msg !== "object") return; // H-A: не роняем процесс на null
-      if (msg.type === "queue" && isValidProfile(msg.profile)) this.onQueue(conn, msg.profile);
-      else if (msg.type === "cancel") this.onCancel(conn);
+      if (msg.type === "queue" && isValidProfile(msg.profile)) {
+        this.onQueue(conn, msg.profile, msg.auth);
+      } else if (msg.type === "cancel") this.onCancel(conn);
     });
     conn.on("close", () => this.onCancel(conn));
   }
 
-  private onQueue(conn: Conn, profile: OnlineProfile): void {
-    if (this.queue.length >= MAX_QUEUE) return; // M2: потолок очереди
+  private onQueue(conn: Conn, profile: OnlineProfile, rawAuth: unknown): void {
+    if (this.pending.has(conn)) return; // проверка токена уже идёт
+    const res = this.auth.resolve(profile, rawAuth);
+    if (!(res instanceof Promise)) {
+      this.onResolved(conn, res);
+      return;
+    }
+    const seq = ++this.pendingSeq;
+    this.pending.set(conn, seq);
+    res
+      .catch((): AuthResolution => ({ ok: false, reason: "auth unavailable" }))
+      .then((r) => {
+        // cancel/close/повторная постановка за время проверки — результат не нужен.
+        if (this.pending.get(conn) !== seq) return;
+        this.pending.delete(conn);
+        if (conn.readyState !== 1) return;
+        this.onResolved(conn, r);
+      });
+  }
+
+  private onResolved(conn: Conn, res: AuthResolution): void {
+    if (!res.ok) {
+      this.send(conn, { type: "error", reason: res.reason });
+      return;
+    }
+    this.enqueue(conn, res.profile, res.verified);
+  }
+
+  private enqueue(conn: Conn, profile: OnlineProfile, verified: boolean): void {
     if (!this.queue.some((q) => q.conn === conn)) {
-      this.queue.push({ conn, profile, enqueuedAt: Date.now() });
+      // Один id — одно место: новая постановка вытесняет старую (вторая
+      // вкладка/устройство), иначе игрок мог бы сматчиться сам с собой.
+      const stale = this.queue.filter((q) => q.profile.id === profile.id);
+      if (stale.length > 0) {
+        this.queue = this.queue.filter((q) => q.profile.id !== profile.id);
+        for (const q of stale) this.send(q.conn, { type: "error", reason: LOBBY_ERR_REPLACED });
+      }
+      if (this.queue.length >= MAX_QUEUE) return; // M2: потолок очереди
+      this.queue.push({ conn, profile, verified, enqueuedAt: Date.now() });
     }
     this.ensureTick();
     this.tryMatch();
@@ -59,6 +127,7 @@ export class Lobby {
   }
 
   private onCancel(conn: Conn): void {
+    this.pending.delete(conn);
     this.queue = this.queue.filter((q) => q.conn !== conn);
     this.broadcastPositions();
     this.stopTickIfEmpty();
@@ -90,21 +159,40 @@ export class Lobby {
   }
 
   private tryMatch(): void {
-    while (this.queue.length >= 2) {
-      const a = this.queue.shift()!;
-      const b = this.queue.shift()!;
+    for (;;) {
+      if (this.queue.length < 2) return;
+      const a = this.queue[0];
+      // Никогда не сводим id с самим собой (страховка поверх дедупликации).
+      const bi = this.queue.findIndex((q, i) => i > 0 && q.profile.id !== a.profile.id);
+      if (bi === -1) return;
+      const b = this.queue[bi];
+      const rateable = this.auth.isRateable(a.verified, b.verified);
+      const meta: MatchMeta = {
+        source: "lobby",
+        verified: [a.verified, b.verified],
+        rateable,
+        unratedReason: rateable ? undefined : "unverified",
+      };
+      let roomId: string;
+      // SEC-2: одноразовые секреты слотов для аутентификации в комнате.
+      const tokenA = randomUUID();
+      const tokenB = randomUUID();
       try {
-        // SEC-2: одноразовые секреты слотов для аутентификации в комнате.
-        const tokenA = randomUUID();
-        const tokenB = randomUUID();
-        const roomId = this.onCreateMatch(a.profile, b.profile, tokenA, tokenB);
-        this.send(a.conn, { type: "matched", roomId, opponent: b.profile, token: tokenA });
-        this.send(b.conn, { type: "matched", roomId, opponent: a.profile, token: tokenB });
+        roomId = this.onCreateMatch(a.profile, b.profile, tokenA, tokenB, meta);
       } catch (err) {
         console.error("[lobby] tryMatch failed:", err);
-        this.queue.unshift(b, a);
-        return;
+        return; // оба остаются в очереди на прежних местах
       }
+      this.queue.splice(bi, 1);
+      this.queue.shift();
+      this.send(a.conn, {
+        type: "matched", roomId, opponent: b.profile, token: tokenA,
+        you: a.profile, verified: a.verified, rated: rateable,
+      });
+      this.send(b.conn, {
+        type: "matched", roomId, opponent: a.profile, token: tokenB,
+        you: b.profile, verified: b.verified, rated: rateable,
+      });
     }
   }
 
@@ -119,7 +207,7 @@ export class Lobby {
     });
   }
 
-  private send(conn: Conn, msg: LobbyServer2Client): void {
+  private send(conn: Conn, msg: LobbyServer2Client & MatchedExt): void {
     try {
       if (conn.readyState === 1) conn.send(JSON.stringify(msg));
     } catch {

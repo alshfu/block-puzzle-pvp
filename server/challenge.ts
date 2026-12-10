@@ -16,6 +16,11 @@
  *
  * Сообщения — `ChallengeClient2Server` / `ChallengeServer2Client`
  * (party/protocol.ts).
+ *
+ * Личность (hardening перед Steam): `queue` и `host` принимают необязательный
+ * `auth: {provider, token}` и проходят через `Authenticator` так же, как в
+ * лобби. Ведущий, предъявивший ключ, считается доверенным и без токена. Матч
+ * «хост против самого себя» (тот же id) не создаётся.
  */
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type {
@@ -23,7 +28,9 @@ import type {
   ChallengeServer2Client,
   OnlineProfile,
 } from "../party/protocol";
+import { Authenticator, type AuthResolution } from "./auth";
 import { isValidProfile, RateLimiter } from "./limits";
+import type { CreateMatchFn, MatchedExt, MatchMeta } from "./protocol_ext";
 import type { Conn } from "./types";
 
 /** Потолок очереди зрителей: защита от безграничного роста при флуде. */
@@ -35,7 +42,13 @@ const POSITION_TICK_MS = 5000;
 interface QueueEntry {
   conn: Conn;
   profile: OnlineProfile;
+  verified: boolean;
   enqueuedAt: number;
+}
+
+export interface ChallengeOptions {
+  /** Политика личности. По умолчанию — `off` (id от клиента, как раньше). */
+  auth?: Authenticator;
 }
 
 /** Сравнение ключей без утечки по времени. */
@@ -47,9 +60,13 @@ function keysEqual(a: string, b: string): boolean {
 
 export class ChallengeQueue {
   private queue: QueueEntry[] = [];
-  private host: { conn: Conn; profile: OnlineProfile } | null = null;
+  private host: { conn: Conn; profile: OnlineProfile; verified: boolean } | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
   private limiter = new RateLimiter();
+  private readonly auth: Authenticator;
+  /** conn → номер идущей проверки токена (защита от гонок cancel/close). */
+  private pending = new WeakMap<Conn, number>();
+  private pendingSeq = 0;
 
   /**
    * @param hostKey ключ ведущего (`CHALLENGE_HOST_KEY`); пустая строка —
@@ -59,18 +76,16 @@ export class ChallengeQueue {
    */
   constructor(
     private readonly hostKey: string,
-    private readonly onCreateMatch: (
-      a: OnlineProfile,
-      b: OnlineProfile,
-      tokenA: string,
-      tokenB: string,
-    ) => string,
-  ) {}
+    private readonly onCreateMatch: CreateMatchFn,
+    opts: ChallengeOptions = {},
+  ) {
+    this.auth = opts.auth ?? new Authenticator("off");
+  }
 
   handleConnection(conn: Conn): void {
     conn.on("message", (data) => {
       if (!this.limiter.allow(conn)) return;
-      let msg: ChallengeClient2Server;
+      let msg: ChallengeClient2Server & { auth?: unknown };
       try {
         msg = JSON.parse(String(data));
       } catch {
@@ -78,9 +93,18 @@ export class ChallengeQueue {
       }
       if (msg === null || typeof msg !== "object") return;
       if (msg.type === "queue" && isValidProfile(msg.profile)) {
-        this.onQueue(conn, msg.profile);
+        this.withIdentity(conn, msg.profile, msg.auth, false, (p, verified) =>
+          this.onQueue(conn, p, verified),
+        );
       } else if (msg.type === "host" && isValidProfile(msg.profile)) {
-        this.onHost(conn, msg.profile, msg.key);
+        // Ключ проверяем ДО токена: чужой клиент не должен дёргать верификатор.
+        if (!this.hostKeyOk(msg.key)) {
+          this.send(conn, { type: "error", reason: "host key rejected" });
+          return;
+        }
+        this.withIdentity(conn, msg.profile, msg.auth, true, (p, verified) =>
+          this.onHost(conn, p, verified),
+        );
       } else if (msg.type === "next") {
         this.onNext(conn);
       } else if (msg.type === "cancel") {
@@ -95,7 +119,44 @@ export class ChallengeQueue {
     return this.queue.length;
   }
 
-  private onQueue(conn: Conn, profile: OnlineProfile): void {
+  /**
+   * Прогоняет профиль через Authenticator и зовёт `then` с итоговым профилем.
+   * В режиме `off` — синхронно (порядок событий как раньше).
+   */
+  private withIdentity(
+    conn: Conn,
+    profile: OnlineProfile,
+    rawAuth: unknown,
+    trusted: boolean,
+    then: (profile: OnlineProfile, verified: boolean) => void,
+  ): void {
+    if (this.pending.has(conn)) return; // проверка токена уже идёт
+    const done = (r: AuthResolution): void => {
+      if (!r.ok) this.send(conn, { type: "error", reason: r.reason });
+      else then(r.profile, r.verified);
+    };
+    const res = this.auth.resolve(profile, rawAuth, trusted);
+    if (!(res instanceof Promise)) {
+      done(res);
+      return;
+    }
+    const seq = ++this.pendingSeq;
+    this.pending.set(conn, seq);
+    res
+      .catch((): AuthResolution => ({ ok: false, reason: "auth unavailable" }))
+      .then((r) => {
+        if (this.pending.get(conn) !== seq) return; // cancel/close за время проверки
+        this.pending.delete(conn);
+        if (conn.readyState !== 1) return;
+        done(r);
+      });
+  }
+
+  private hostKeyOk(key: unknown): boolean {
+    return this.hostKey.length > 0 && typeof key === "string" && keysEqual(key, this.hostKey);
+  }
+
+  private onQueue(conn: Conn, profile: OnlineProfile, verified: boolean): void {
     if (this.host?.conn === conn) return; // хост в очередь не встаёт
     if (this.queue.some((q) => q.conn === conn)) return;
     // Один профиль — одно место: повторный вход с того же id (вторая вкладка)
@@ -105,22 +166,14 @@ export class ChallengeQueue {
       this.send(conn, { type: "error", reason: "queue is full" });
       return;
     }
-    this.queue.push({ conn, profile, enqueuedAt: Date.now() });
+    this.queue.push({ conn, profile, verified, enqueuedAt: Date.now() });
     this.ensureTick();
     this.broadcast();
   }
 
-  private onHost(conn: Conn, profile: OnlineProfile, key: unknown): void {
-    if (
-      this.hostKey.length === 0 ||
-      typeof key !== "string" ||
-      !keysEqual(key, this.hostKey)
-    ) {
-      this.send(conn, { type: "error", reason: "host key rejected" });
-      return;
-    }
+  private onHost(conn: Conn, profile: OnlineProfile, verified: boolean): void {
     this.queue = this.queue.filter((q) => q.conn !== conn);
-    this.host = { conn, profile };
+    this.host = { conn, profile, verified };
     this.broadcast();
   }
 
@@ -128,8 +181,17 @@ export class ChallengeQueue {
   private onNext(conn: Conn): void {
     if (this.host?.conn !== conn) return;
     // Пропускаем тех, чьё соединение уже закрыто (close ещё не обработан).
-    while (this.queue.length > 0 && this.queue[0].conn.readyState !== 1) {
-      this.queue.shift();
+    // И тех, кто встал под id самого хоста: матч «сам с собой» не создаём.
+    while (this.queue.length > 0) {
+      const head = this.queue[0];
+      if (head.conn.readyState !== 1) {
+        this.queue.shift();
+      } else if (head.profile.id === this.host.profile.id) {
+        this.queue.shift();
+        this.send(head.conn, { type: "error", reason: "cannot challenge yourself" });
+      } else {
+        break;
+      }
     }
     const challenger = this.queue.shift();
     if (!challenger) {
@@ -139,23 +201,37 @@ export class ChallengeQueue {
     try {
       const tokenHost = randomUUID();
       const tokenChallenger = randomUUID();
+      const rateable = this.auth.isRateable(this.host.verified, challenger.verified);
+      const meta: MatchMeta = {
+        source: "challenge",
+        verified: [this.host.verified, challenger.verified],
+        rateable,
+        unratedReason: rateable ? undefined : "unverified",
+      };
       const roomId = this.onCreateMatch(
         this.host.profile,
         challenger.profile,
         tokenHost,
         tokenChallenger,
+        meta,
       );
       this.send(conn, {
         type: "matched",
         roomId,
         opponent: challenger.profile,
         token: tokenHost,
+        you: this.host.profile,
+        verified: this.host.verified,
+        rated: rateable,
       });
       this.send(challenger.conn, {
         type: "matched",
         roomId,
         opponent: this.host.profile,
         token: tokenChallenger,
+        you: challenger.profile,
+        verified: challenger.verified,
+        rated: rateable,
       });
     } catch (err) {
       console.error("[challenge] create match failed:", err);
@@ -167,6 +243,7 @@ export class ChallengeQueue {
   }
 
   private onLeave(conn: Conn): void {
+    this.pending.delete(conn);
     if (this.host?.conn === conn) this.host = null;
     this.queue = this.queue.filter((q) => q.conn !== conn);
     this.broadcast();
@@ -202,7 +279,7 @@ export class ChallengeQueue {
     }
   }
 
-  private send(conn: Conn, msg: ChallengeServer2Client): void {
+  private send(conn: Conn, msg: ChallengeServer2Client & MatchedExt): void {
     try {
       if (conn.readyState === 1) conn.send(JSON.stringify(msg));
     } catch {

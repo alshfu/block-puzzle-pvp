@@ -1,16 +1,26 @@
 /**
  * Глобальный лидерборд. Singleton в памяти + persistent JSON-файл.
  * ELO K=24, старт 1000. Победа = 1, ничья = 0.5, проигрыш = 0.
+ *
+ * Hardening перед Steam:
+ *   - анти-фарм: `recordMatch` решает, рейтинговый ли матч (минимум ходов,
+ *     лимит на пару в окне, флаг rateable от комнаты) — см. limits.ts/rating.ts;
+ *   - производительность: топ сортируется один раз на изменение (кеш), рассылка
+ *     снапшотов подписчикам троттлится, файл пишется компактным JSON по частям;
+ *   - аудит: append-only журнал матчей (JSON Lines) рядом с файлом лидерборда;
+ *     сбой записи журнала сервер не роняет.
  */
 import { mkdirSync, readFileSync, renameSync } from "node:fs";
-import { rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { appendFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type {
   LeaderboardEntry,
   LeaderboardMatchReport,
-  LeaderboardServer2Client,
   OnlineProfile,
 } from "../party/protocol";
+import { LEADERBOARD_BROADCAST_THROTTLE_MS, MIN_RATED_MOVES } from "./limits";
+import type { MatchOutcome, MatchReport, UnratedReason } from "./protocol_ext";
+import { PairRateLimiter } from "./rating";
 import type { Conn } from "./types";
 
 const TOP_N = 100;
@@ -23,6 +33,43 @@ const MAX_ENTRIES = 50_000;
 /** M4: дебаунс async-сохранения (мс) — не блокируем event-loop на каждый матч. */
 const SAVE_DEBOUNCE_MS = 1_000;
 
+/** Сколько записей сериализуем за один заход, прежде чем уступить event-loop. */
+const SERIALIZE_CHUNK = 2_000;
+
+/** Имя журнала матчей по умолчанию (рядом с файлом лидерборда). */
+const MATCH_LOG_NAME = "matches.jsonl";
+
+/** Путь журнала матчей по умолчанию: `matches.jsonl` рядом с лидербордом. */
+export function defaultMatchLogPath(leaderboardFile: string): string {
+  return join(dirname(leaderboardFile), MATCH_LOG_NAME);
+}
+
+export interface LeaderboardOptions {
+  /** Путь журнала матчей (JSONL). Не задан/`null` — журнал выключен (сервер
+   *  по умолчанию включает его через `defaultMatchLogPath`, см. app.ts). */
+  matchLogPath?: string | null;
+  /** Лимитер рейтинговых матчей пары (инъекция для тестов). */
+  pairLimiter?: PairRateLimiter;
+  /** Минимальный интервал между рассылками снапшотов (мс). */
+  broadcastThrottleMs?: number;
+  now?: () => number;
+}
+
+/** Строка журнала матчей. Только id и числа — без ников. */
+export interface MatchLogRecord {
+  ts: number;
+  room?: string;
+  ids: [string, string];
+  /** 0/1 — победитель, -1 — ничья, null — матч брошен без результата. */
+  winner: 0 | 1 | -1 | null;
+  reason?: string;
+  rated: boolean;
+  unratedReason?: UnratedReason;
+  moves?: number;
+  elos?: [number, number];
+  deltas?: [number, number];
+}
+
 export class Leaderboard {
   private entries = new Map<string, LeaderboardEntry>();
   private subscribers = new Map<Conn, string | null>(); // conn → myId
@@ -33,7 +80,33 @@ export class Leaderboard {
   private writing: Promise<void> = Promise.resolve();
   private tmpSeq = 0;
 
-  constructor(private storagePath: string) {
+  // Кеш отсортированного вида: пересчитывается один раз на изменение.
+  private dirty = true;
+  private topCache: LeaderboardEntry[] = [];
+  private topJson = "[]";
+  private topIndex = new Map<string, number>();
+  /** Все рейтинги по убыванию — для ранга вне топа бинарным поиском. */
+  private elosDesc: number[] = [];
+
+  // Троттлинг рассылки снапшотов.
+  private lastBroadcastAt = -Infinity;
+  private broadcastTimer: NodeJS.Timeout | null = null;
+  private readonly throttleMs: number;
+
+  // Журнал матчей.
+  private readonly matchLogPath: string | null;
+  private logging: Promise<void> = Promise.resolve();
+  private logDirReady = false;
+  private logFailed = false;
+
+  private readonly pairLimiter: PairRateLimiter;
+  private readonly now: () => number;
+
+  constructor(private storagePath: string, opts: LeaderboardOptions = {}) {
+    this.now = opts.now ?? (() => Date.now());
+    this.throttleMs = opts.broadcastThrottleMs ?? LEADERBOARD_BROADCAST_THROTTLE_MS;
+    this.pairLimiter = opts.pairLimiter ?? new PairRateLimiter(undefined, undefined, this.now);
+    this.matchLogPath = opts.matchLogPath ?? null;
     this.load();
   }
 
@@ -74,6 +147,22 @@ export class Leaderboard {
     this.writing = this.writing.then(() => this.doWrite());
   }
 
+  /**
+   * Компактный JSON-массив всех записей. Большой список сериализуется частями
+   * с уступкой event-loop между ними, чтобы запись не подвешивала матчи.
+   * Формат файла прежний (массив записей) — совместим с откатом сервера.
+   */
+  private async serialize(): Promise<string> {
+    const all = [...this.entries.values()];
+    if (all.length <= SERIALIZE_CHUNK) return JSON.stringify(all);
+    const parts: string[] = [];
+    for (let i = 0; i < all.length; i += SERIALIZE_CHUNK) {
+      parts.push(JSON.stringify(all.slice(i, i + SERIALIZE_CHUNK)).slice(1, -1));
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    return `[${parts.join(",")}]`;
+  }
+
   /** Атомарная async-запись (уникальный temp + rename) — без блокировки
    *  event-loop и без риска повреждённого JSON при крахе посреди записи.
    *  Уникальный tmp на каждую запись исключает гонку в общий файл. */
@@ -81,7 +170,7 @@ export class Leaderboard {
     const tmp = `${this.storagePath}.tmp-${process.pid}-${this.tmpSeq++}`;
     try {
       mkdirSync(dirname(this.storagePath), { recursive: true });
-      await writeFile(tmp, JSON.stringify([...this.entries.values()], null, 2));
+      await writeFile(tmp, await this.serialize());
       await rename(tmp, this.storagePath);
     } catch (err) {
       console.warn(`[leaderboard] save failed:`, err);
@@ -90,7 +179,7 @@ export class Leaderboard {
 
   /** M-C: немедленный сброс на диск для graceful shutdown (SIGTERM) и
    *  периодического автосейва. Гасит дебаунс и дожидается завершения ВСЕЙ
-   *  очереди записей (сериализованно — без гонки). */
+   *  очереди записей (сериализованно — без гонки), включая журнал матчей. */
   async flushNow(): Promise<void> {
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);
@@ -98,37 +187,100 @@ export class Leaderboard {
     }
     this.writing = this.writing.then(() => this.doWrite());
     await this.writing;
+    await this.logging;
   }
 
-  /** Возвращает рейтинги [pa, pb] ПОСЛЕ матча (для доставки клиенту). */
+  /** Останавливает отложенные таймеры (для тестов и остановки сервера). */
+  dispose(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    if (this.broadcastTimer) clearTimeout(this.broadcastTimer);
+    this.saveTimer = null;
+    this.broadcastTimer = null;
+  }
+
+  /** Возвращает рейтинги [pa, pb] ПОСЛЕ матча (для доставки клиенту).
+   *  Совместимая обёртка над `recordMatch`. */
   reportMatch(report: LeaderboardMatchReport): [number, number] {
+    return this.recordMatch(report).elos;
+  }
+
+  /** Почему матч нельзя засчитать в рейтинг (undefined — можно). */
+  private unratedReason(report: MatchReport): UnratedReason | undefined {
     const [pa, pb] = report.participants;
     // H2 (анти-абьюз): матч «сам против себя» (одинаковый id) не влияет на ELO/
-    // W-L-D — иначе тривиальный само-фарм рейтинга. Полный анти-абьюз разных
-    // аккаунтов требует аутентификации личности (вне in-memory сервера).
-    if (pa.id === pb.id) {
-      const e = this.getOrCreate(pa);
-      return [e.elo, e.elo];
+    // W-L-D — иначе тривиальный само-фарм рейтинга.
+    if (pa.id === pb.id) return "self_match";
+    if (report.rateable === false) return report.unratedReason ?? "unverified";
+    // Слишком короткий матч (resign/timeout на первых ходах) рейтинг не двигает.
+    if (report.moves !== undefined && report.moves < MIN_RATED_MOVES) return "too_short";
+    // Проверяем последним: квоту пары тратят только реально засчитанные матчи.
+    if (!this.pairLimiter.tryConsume(pa.id, pb.id)) return "pair_limit";
+    return undefined;
+  }
+
+  /**
+   * Учитывает завершённый матч: решает, рейтинговый ли он, обновляет ELO и
+   * W/L/D, пишет строку в журнал матчей. Нерейтинговый матч записи не меняет.
+   */
+  recordMatch(report: MatchReport): MatchOutcome {
+    const [pa, pb] = report.participants;
+    const why = this.unratedReason(report);
+    let outcome: MatchOutcome;
+    if (why !== undefined) {
+      const ea = this.entries.get(pa.id)?.elo ?? START_ELO;
+      const eb = this.entries.get(pb.id)?.elo ?? START_ELO;
+      outcome = { elos: [ea, eb], rated: false, unratedReason: why, deltas: [0, 0] };
+    } else {
+      outcome = this.applyElo(pa, pb, report.winner);
     }
+    this.appendMatchLog({
+      ts: this.now(),
+      room: report.roomId,
+      ids: [pa.id, pb.id],
+      winner: report.winner,
+      reason: report.reason,
+      rated: outcome.rated,
+      unratedReason: outcome.unratedReason,
+      moves: report.moves,
+      elos: outcome.elos,
+      deltas: outcome.deltas,
+    });
+    return outcome;
+  }
+
+  /** Журналирует начатый матч, брошенный без результата (оба не вернулись). */
+  recordAbandoned(info: { roomId?: string; ids: [string, string]; moves?: number }): void {
+    this.appendMatchLog({
+      ts: this.now(),
+      room: info.roomId,
+      ids: info.ids,
+      winner: null,
+      reason: "abandoned",
+      rated: false,
+      moves: info.moves,
+    });
+  }
+
+  private applyElo(pa: OnlineProfile, pb: OnlineProfile, winner: 0 | 1 | -1): MatchOutcome {
     const a = this.getOrCreate(pa);
     const b = this.getOrCreate(pb);
 
-    const sa = report.winner === 0 ? 1 : report.winner === -1 ? 0.5 : 0;
+    const sa = winner === 0 ? 1 : winner === -1 ? 0.5 : 0;
     const sb = 1 - sa;
     const ea = 1 / (1 + Math.pow(10, (b.elo - a.elo) / 400));
     const eb = 1 - ea;
     const newA = Math.round(a.elo + K * (sa - ea));
     const newB = Math.round(b.elo + K * (sb - eb));
-    const now = Date.now();
+    const now = this.now();
 
     const updA: LeaderboardEntry = {
       ...a,
       nick: pa.nick,
       avatar: pa.avatar,
       elo: newA,
-      wins: a.wins + (report.winner === 0 ? 1 : 0),
-      losses: a.losses + (report.winner === 1 ? 1 : 0),
-      draws: a.draws + (report.winner === -1 ? 1 : 0),
+      wins: a.wins + (winner === 0 ? 1 : 0),
+      losses: a.losses + (winner === 1 ? 1 : 0),
+      draws: a.draws + (winner === -1 ? 1 : 0),
       updatedAt: now,
     };
     const updB: LeaderboardEntry = {
@@ -136,16 +288,17 @@ export class Leaderboard {
       nick: pb.nick,
       avatar: pb.avatar,
       elo: newB,
-      wins: b.wins + (report.winner === 1 ? 1 : 0),
-      losses: b.losses + (report.winner === 0 ? 1 : 0),
-      draws: b.draws + (report.winner === -1 ? 1 : 0),
+      wins: b.wins + (winner === 1 ? 1 : 0),
+      losses: b.losses + (winner === 0 ? 1 : 0),
+      draws: b.draws + (winner === -1 ? 1 : 0),
       updatedAt: now,
     };
     this.entries.set(updA.id, updA);
     this.entries.set(updB.id, updB);
+    this.dirty = true;
     this.save();
-    this.broadcastSnapshot();
-    return [newA, newB];
+    this.scheduleBroadcast();
+    return { elos: [newA, newB], rated: true, deltas: [newA - a.elo, newB - b.elo] };
   }
 
   private getOrCreate(p: OnlineProfile): LeaderboardEntry {
@@ -161,9 +314,10 @@ export class Leaderboard {
       wins: 0,
       losses: 0,
       draws: 0,
-      updatedAt: Date.now(),
+      updatedAt: this.now(),
     };
     this.entries.set(p.id, fresh);
+    this.dirty = true;
     return fresh;
   }
 
@@ -180,6 +334,37 @@ export class Leaderboard {
     if (oldestId !== null) this.entries.delete(oldestId);
   }
 
+  // ─── журнал матчей ─────────────────────────────────────────────────────────
+
+  /** Дописывает строку в журнал. Никогда не бросает и не блокирует матч. */
+  private appendMatchLog(rec: MatchLogRecord): void {
+    const path = this.matchLogPath;
+    if (path === null) return;
+    let line: string;
+    try {
+      line = `${JSON.stringify(rec)}\n`;
+    } catch {
+      return;
+    }
+    this.logging = this.logging.then(async () => {
+      try {
+        if (!this.logDirReady) {
+          mkdirSync(dirname(path), { recursive: true });
+          this.logDirReady = true;
+        }
+        await appendFile(path, line);
+        this.logFailed = false;
+      } catch (err) {
+        // Предупреждаем один раз на серию сбоев — без спама в журнал systemd.
+        if (!this.logFailed) console.warn(`[leaderboard] match log write failed:`, err);
+        this.logFailed = true;
+        this.logDirReady = false;
+      }
+    });
+  }
+
+  // ─── подписки и снапшоты ───────────────────────────────────────────────────
+
   subscribe(conn: Conn, myId: string | null): void {
     this.subscribers.set(conn, myId);
     this.sendSnapshot(conn, myId);
@@ -189,40 +374,83 @@ export class Leaderboard {
     this.subscribers.delete(conn);
   }
 
-  private top(): LeaderboardEntry[] {
-    return [...this.entries.values()].sort((a, b) => b.elo - a.elo).slice(0, TOP_N);
+  /** Число подписчиков (для метрик). */
+  get subscriberCount(): number {
+    return this.subscribers.size;
+  }
+
+  /** Число записей (для метрик). */
+  get size(): number {
+    return this.entries.size;
+  }
+
+  /** Пересчитывает отсортированный вид, только если данные менялись. */
+  private refreshView(): void {
+    if (!this.dirty) return;
+    const all = [...this.entries.values()].sort((a, b) => b.elo - a.elo);
+    this.topCache = all.slice(0, TOP_N);
+    this.topJson = JSON.stringify(this.topCache);
+    this.topIndex = new Map(this.topCache.map((e, i) => [e.id, i]));
+    this.elosDesc = all.map((e) => e.elo);
+    this.dirty = false;
+  }
+
+  /** Сколько игроков имеют рейтинг строго выше `elo` (бинарный поиск). */
+  private countAbove(elo: number): number {
+    let lo = 0;
+    let hi = this.elosDesc.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this.elosDesc[mid] > elo) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
   }
 
   private sendSnapshot(conn: Conn, myId: string | null): void {
-    const top = this.top();
-    let you: LeaderboardEntry | undefined;
-    let yourRank: number | undefined;
+    this.refreshView();
+    let tail = "";
     if (myId) {
-      const idx = top.findIndex((e) => e.id === myId);
-      if (idx >= 0) {
-        you = top[idx];
+      const idx = this.topIndex.get(myId);
+      let you: LeaderboardEntry | undefined;
+      let yourRank: number | undefined;
+      if (idx !== undefined) {
+        you = this.topCache[idx];
         yourRank = idx + 1;
       } else {
         const me = this.entries.get(myId);
         if (me) {
           you = me;
-          let above = 0;
-          for (const e of this.entries.values()) if (e.elo > me.elo) above++;
-          yourRank = above + 1;
+          yourRank = this.countAbove(me.elo) + 1;
         }
       }
+      if (you) tail = `,"you":${JSON.stringify(you)},"yourRank":${yourRank}`;
     }
-    const out: LeaderboardServer2Client = {
-      type: "snapshot",
-      top,
-      you,
-      yourRank,
-      totalPlayers: this.entries.size,
-    };
-    safeSend(conn, JSON.stringify(out));
+    // Топ сериализован один раз на изменение — на подписчика дописываем хвост.
+    safeSend(
+      conn,
+      `{"type":"snapshot","top":${this.topJson}${tail},"totalPlayers":${this.entries.size}}`,
+    );
+  }
+
+  /** Рассылка не чаще раза в `throttleMs`: первая сразу, остальные — пачкой. */
+  private scheduleBroadcast(): void {
+    if (this.subscribers.size === 0) return; // новый подписчик получит снапшот сам
+    if (this.broadcastTimer) return;
+    const wait = this.lastBroadcastAt + this.throttleMs - this.now();
+    if (wait <= 0) {
+      this.broadcastSnapshot();
+      return;
+    }
+    this.broadcastTimer = setTimeout(() => {
+      this.broadcastTimer = null;
+      this.broadcastSnapshot();
+    }, wait);
+    this.broadcastTimer.unref?.();
   }
 
   private broadcastSnapshot(): void {
+    this.lastBroadcastAt = this.now();
     for (const [conn, myId] of this.subscribers) this.sendSnapshot(conn, myId);
   }
 }

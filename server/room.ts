@@ -1,6 +1,19 @@
 /**
  * Игровая комната — экземпляр на один матч. Авторитативный gameplay,
  * та же логика что в ядре (src/core).
+ *
+ * Hardening перед Steam:
+ *   - слот определяется по roomToken (id из hello вторичен): проверенные
+ *     игроки с серверным id `steam:…`/`fb:…` входят старым hello без правок;
+ *   - reconnect с верным токеном ЗАМЕНЯЕТ прежнее соединение слота, даже если
+ *     оно ещё выглядит открытым (обрыв без TCP-FIN);
+ *   - опустевшая комната с идущим матчем живёт `RECONNECT_GRACE_MS`: вернулся
+ *     один — не вернувшийся проигрывает; не вернулся никто — комната
+ *     удаляется без результата;
+ *   - правила матча задаёт сервер; cfg от клиента принимается только там, где
+ *     это разрешено явно (`allowClientCfg`), и делает матч нерейтинговым;
+ *   - в отчёт о матче уходит число ходов и флаг rateable — рейтинг решает
+ *     лидерборд (анти-фарм), а клиент получает `result.rated`.
  */
 import {
   applyClears,
@@ -22,7 +35,6 @@ import {
   type RuleConfig,
 } from "../legacy-ts/core";
 import type {
-  LeaderboardMatchReport,
   MatchSeed,
   OnlineGameState,
   OnlinePlayerView,
@@ -31,7 +43,14 @@ import type {
   RoomServer2Client,
 } from "../party/protocol";
 import { randomInt } from "node:crypto";
-import { isValidMoveInput, isValidProfile, RateLimiter } from "./limits";
+import {
+  hasReservedIdPrefix,
+  isValidMoveInput,
+  isValidProfile,
+  RateLimiter,
+  RECONNECT_GRACE_MS,
+} from "./limits";
+import type { MatchOutcome, MatchReport, UnratedReason } from "./protocol_ext";
 import type { Conn } from "./types";
 
 const TURN_TIME_MS = 60_000;
@@ -40,6 +59,21 @@ const TURN_TIME_MS = 60_000;
  *  раскатки клиентов). По умолчанию off — токен валидируется, только если
  *  прислан, чтобы не сломать ещё не обновлённые клиенты. */
 const REQUIRE_ROOM_TOKEN = process.env.REQUIRE_ROOM_TOKEN === "1";
+
+type EndReason = "deadlock" | "timeout" | "resign";
+
+export interface RoomOptions {
+  /** Разрешить первому hello задать cfg (handSize/rotation/flip). По умолчанию
+   *  выключено: правила рейтингового матча задаёт сервер. */
+  allowClientCfg?: boolean;
+  /** false — матч заведомо нерейтинговый (например, непроверенный игрок). */
+  rateable?: boolean;
+  unratedReason?: UnratedReason;
+  /** Сколько ждать возврата игроков в опустевший начатый матч (мс). */
+  graceMs?: number;
+  /** Начатый матч брошен обоими и удалён без результата (для журнала). */
+  onAbandoned?: (info: { roomId: string; ids: [string, string]; moves: number }) => void;
+}
 
 interface ServerPlayer {
   profile: OnlineProfile;
@@ -58,26 +92,50 @@ interface MatchState {
   current: 0 | 1;
   turnCount: number;
   status: "waiting" | "playing" | "over";
-  result?: { winner: 0 | 1 | -1; scores: [number, number]; reason?: "deadlock" | "timeout" | "resign"; elos?: [number, number] };
+  result?: {
+    winner: 0 | 1 | -1;
+    scores: [number, number];
+    reason?: EndReason;
+    elos?: [number, number];
+    /** Пошёл ли матч в рейтинг (необязательное поле для новых клиентов). */
+    rated?: boolean;
+    unratedReason?: UnratedReason;
+  };
   lastClearedCells: Coord[];
   turnDeadline: number;
   rematchWanted: [boolean, boolean];
   participants: [OnlineProfile, OnlineProfile];
+  /** Клиентский cfg изменил правила по умолчанию → матч нерейтинговый. */
+  customCfg: boolean;
 }
 
 export class Room {
   state: MatchState;
   private timer: NodeJS.Timeout | null = null;
   private limiter = new RateLimiter();
+  /** Таймер ожидания возврата игроков в опустевший начатый матч. */
+  private graceTimer: NodeJS.Timeout | null = null;
+  /** Остаток времени хода, замороженный на время, пока в комнате никого нет. */
+  private frozenTurnMs: number | null = null;
+  private gone = false;
+  private readonly opts: RoomOptions;
 
   constructor(
     public readonly id: string,
     seed: MatchSeed,
     private tokens: [string, string],
-    private onMatchOver: (report: LeaderboardMatchReport) => [number, number],
+    private onMatchOver: (report: MatchReport) => [number, number] | MatchOutcome,
     private onAllGone: () => void,
+    opts: RoomOptions = {},
   ) {
+    this.opts = opts;
     this.state = this.init(seed);
+  }
+
+  /** Останавливает все таймеры комнаты (при удалении из реестра). */
+  dispose(): void {
+    this.stopTimer();
+    this.clearGrace();
   }
 
   private init(seed: MatchSeed): MatchState {
@@ -109,6 +167,7 @@ export class Room {
       turnDeadline: Date.now() + TURN_TIME_MS,
       rematchWanted: [false, false],
       participants: [seed.participants[0], seed.participants[1]],
+      customCfg: false,
     };
   }
 
@@ -125,14 +184,95 @@ export class Room {
     });
     conn.on("close", () => {
       const slot = this.state.players.findIndex((p) => p.conn === conn);
-      if (slot >= 0) this.state.players[slot].conn = undefined;
+      // Соединение так и не заняло слот (не прислало hello) либо уже заменено
+      // новым — на комнату оно не влияет. Раньше такой close удалял
+      // waiting-комнату из-под игроков, которые ещё только подключались.
+      if (slot === -1) return;
+      this.state.players[slot].conn = undefined;
+      this.dropRematchWish(slot as 0 | 1);
       this.notifyOpponentLeft(slot);
-      // Если оба отвалились — сообщаем room manager'у убить инстанс.
-      if (this.state.players.every((p) => !p.conn)) {
-        this.stopTimer();
-        this.onAllGone();
-      }
+      if (this.state.players.every((p) => !p.conn)) this.onEmpty();
     });
+  }
+
+  /** В комнате не осталось ни одного соединения. */
+  private onEmpty(): void {
+    const status = this.state.status;
+    if (status === "over") {
+      // Матч доигран, результат учтён — комната больше не нужна.
+      this.leave();
+      return;
+    }
+    // waiting: матч ещё не стартовал — комнату приберёт TTL (app.ts).
+    if (status !== "playing") return;
+    // Матч идёт: не удаляем сразу (иначе результат пропадал при одновременном
+    // обрыве). Замораживаем ход и ждём возврата хотя бы одного игрока.
+    if (this.frozenTurnMs === null) {
+      this.frozenTurnMs = Math.max(0, this.state.turnDeadline - Date.now());
+    }
+    this.stopTimer();
+    this.startGrace();
+  }
+
+  private startGrace(): void {
+    if (this.graceTimer) return; // окно ожидания уже идёт — не продлеваем
+    this.graceTimer = setTimeout(() => {
+      this.graceTimer = null;
+      this.onGraceExpired();
+    }, this.opts.graceMs ?? RECONNECT_GRACE_MS);
+  }
+
+  private clearGrace(): void {
+    if (this.graceTimer) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = null;
+    }
+  }
+
+  /** Окно ожидания истекло: никого → удаляем без результата; один → второй проиграл. */
+  private onGraceExpired(): void {
+    const s = this.state;
+    if (s.status !== "playing") return;
+    const here: [boolean, boolean] = [!!s.players[0].conn, !!s.players[1].conn];
+    if (!here[0] && !here[1]) {
+      try {
+        this.opts.onAbandoned?.({
+          roomId: this.id,
+          ids: [s.participants[0].id, s.participants[1].id],
+          moves: s.turnCount,
+        });
+      } catch {
+        /* ignore */
+      }
+      this.leave();
+      return;
+    }
+    if (here[0] && here[1]) return;
+    // Вернулся ровно один — не вернувшийся проигрывает (как по таймауту).
+    this.finish(here[0] ? 0 : 1, "timeout");
+    this.broadcastState();
+  }
+
+  /** Сообщает реестру, что комнату можно удалить (один раз). */
+  private leave(): void {
+    this.dispose();
+    if (this.gone) return;
+    this.gone = true;
+    this.onAllGone();
+  }
+
+  /** Ушедший игрок больше не «хочет реванш» — иначе реванш мог стартовать без него. */
+  private dropRematchWish(slot: 0 | 1): void {
+    if (!this.state.rematchWanted[slot]) return;
+    this.state.rematchWanted[slot] = false;
+    const other = this.state.players[(1 - slot) as 0 | 1].conn;
+    if (other && this.state.status === "over") {
+      this.send(other, {
+        type: "rematch_status",
+        yours: this.state.rematchWanted[(1 - slot) as 0 | 1],
+        theirs: false,
+      });
+    }
   }
 
   private onMessage(conn: Conn, msg: RoomClient2Server): void {
@@ -158,44 +298,75 @@ export class Room {
     }
   }
 
+  /**
+   * Определяет слот для hello. Токен слота — первичный признак: он уникален и
+   * выдан сервером, поэтому id из профиля при верном токене не важен (у
+   * проверенного игрока серверный id отличается от клиентского). Без токена —
+   * прежнее правило: слот по id профиля.
+   */
+  private resolveSlot(
+    profile: OnlineProfile,
+    token: unknown,
+  ): { idx: 0 | 1 } | { error: string; close: boolean } {
+    const players = this.state.players;
+    if (token !== undefined) {
+      const byToken = typeof token === "string" ? this.tokens.indexOf(token) : -1;
+      if (byToken !== -1) return { idx: byToken as 0 | 1 };
+      return players.some((p) => p.profile.id === profile.id)
+        ? { error: "invalid token", close: true }
+        : { error: "not a participant", close: false };
+    }
+    const matches = ([0, 1] as const).filter((i) => players[i].profile.id === profile.id);
+    if (matches.length === 0) return { error: "not a participant", close: false };
+    // Если id совпал с обоими слотами — берём свободный, а не всегда первый.
+    const idx = matches.find((i) => players[i].conn?.readyState !== 1) ?? matches[0];
+    // SEC-2: без токена отказываем в жёстком режиме (REQUIRE_ROOM_TOKEN) и
+    // всегда — для слота с проверенной личностью (серверный id): такой клиент
+    // заведомо новый и токен из `matched` у него есть.
+    if (REQUIRE_ROOM_TOKEN || hasReservedIdPrefix(players[idx].profile.id)) {
+      return { error: "auth required", close: true };
+    }
+    return { idx };
+  }
+
   private handleHello(conn: Conn, profile: OnlineProfile, requestedCfg?: { handSize?: number; rotationEnabled?: boolean; flipEnabled?: boolean }, token?: string): void {
     // H-A: `hello` без валидного profile ронял процесс на profile.id.
     if (!isValidProfile(profile)) {
       this.send(conn, { type: "error", reason: "invalid profile" });
       return;
     }
-    const idx = this.state.players.findIndex((p) => p.profile.id === profile.id);
-    if (idx === -1) {
-      this.send(conn, { type: "error", reason: "not a participant" });
+    const slot = this.resolveSlot(profile, token);
+    if ("error" in slot) {
+      this.send(conn, { type: "error", reason: slot.error });
+      if (slot.close) {
+        try { conn.close(); } catch { /* ignore */ }
+      }
       return;
     }
-    // SEC-2 (H1/H2/H3): аутентификация слота по roomToken из `matched`.
-    // Прислан токен → обязан совпасть. Не прислан → отказ только при жёстком
-    // режиме (REQUIRE_ROOM_TOKEN), иначе пропускаем (обратная совместимость со
-    // старыми клиентами на время раскатки).
-    const expected = this.tokens[idx];
-    if (token !== undefined) {
-      if (token !== expected) {
-        this.send(conn, { type: "error", reason: "invalid token" });
-        try { conn.close(); } catch { /* ignore */ }
+    const idx = slot.idx;
+    // Одно соединение — один слот.
+    if (this.state.players[(1 - idx) as 0 | 1].conn === conn) {
+      this.send(conn, { type: "error", reason: "already joined" });
+      return;
+    }
+    const existing = this.state.players[idx].conn;
+    if (existing && existing !== conn) {
+      // H3: без токена занятый ЖИВЫМ соединением слот не отдаём (угон по id).
+      if (token === undefined && existing.readyState === 1 /* OPEN */) {
+        this.send(conn, { type: "error", reason: "slot already connected" });
+        try {
+          conn.close();
+        } catch {
+          /* ignore */
+        }
         return;
       }
-    } else if (REQUIRE_ROOM_TOKEN) {
-      this.send(conn, { type: "error", reason: "auth required" });
-      try { conn.close(); } catch { /* ignore */ }
-      return;
-    }
-    // H3: не отдаём слот, если он уже занят ЖИВЫМ соединением (защита от угона
-    // чужим id). Разрешаем только реконнект — когда прежний conn мёртв/отсутствует.
-    const existing = this.state.players[idx].conn;
-    if (existing && existing !== conn && existing.readyState === 1 /* OPEN */) {
-      this.send(conn, { type: "error", reason: "slot already connected" });
-      try {
-        conn.close();
-      } catch {
-        /* ignore */
-      }
-      return;
+      // Верный токен: это тот же игрок. Прежний сокет мог «залипнуть» открытым
+      // (обрыв без TCP-FIN) — заменяем его, а не отказываем в reconnect.
+      // Сначала переписываем слот, потом рвём старый сокет: его close тогда
+      // уже не найдёт себя в слоте и комнату не тронет.
+      this.state.players[idx].conn = conn;
+      dropConn(existing);
     }
     this.state.players[idx].conn = conn;
 
@@ -203,13 +374,20 @@ export class Room {
     // Игнорируем cfg-запросы после начала матча и от второго клиента (cfg уже зафиксирован).
     const isFirstHello = this.state.status === "waiting" && this.state.turnCount === 0
       && this.state.players.filter((p) => p.conn).length === 1;
-    if (isFirstHello && requestedCfg) {
+    if (this.opts.allowClientCfg && isFirstHello && requestedCfg && typeof requestedCfg === "object") {
       this.applyRequestedCfg(requestedCfg);
     }
 
     // Матч уже шёл ДО этого hello? Тогда это реконнект (а не первый вход).
     const wasPlaying = this.state.status === "playing";
     const bothIn = this.state.players.every((p) => p.conn);
+    if (wasPlaying && this.frozenTurnMs !== null) {
+      // Комната пустовала: возвращаем замороженный остаток хода и снова тикаем.
+      this.state.turnDeadline = Date.now() + this.frozenTurnMs;
+      this.frozenTurnMs = null;
+      this.startTimer();
+    }
+    if (bothIn) this.clearGrace(); // оба на месте — ждать больше некого
     if (this.state.status === "waiting" && bothIn) {
       this.state.status = "playing";
       this.resetDeadline();
@@ -231,6 +409,7 @@ export class Room {
   /** Применяет cfg от первого подключившегося клиента и пересоздаёт руки под новый handSize. */
   private applyRequestedCfg(req: { handSize?: number; rotationEnabled?: boolean; flipEnabled?: boolean }): void {
     const cfg = this.state.cfg;
+    const before = `${cfg.handSize}|${cfg.rotationEnabled}|${cfg.flipEnabled}`;
     if (typeof req.handSize === "number" && req.handSize >= 1 && req.handSize <= 3 && req.handSize !== cfg.handSize) {
       cfg.handSize = req.handSize;
       // Пересоздаём руки обоих игроков; bag-state перематывается на 0.
@@ -245,6 +424,11 @@ export class Room {
     }
     if (typeof req.rotationEnabled === "boolean") cfg.rotationEnabled = req.rotationEnabled;
     if (typeof req.flipEnabled === "boolean") cfg.flipEnabled = req.flipEnabled;
+    // Нестандартные правила → матч нерейтинговый (иначе первый вошедший
+    // выбирал бы себе удобные правила рейтинговой игры).
+    if (before !== `${cfg.handSize}|${cfg.rotationEnabled}|${cfg.flipEnabled}`) {
+      this.state.customCfg = true;
+    }
   }
 
   private handleMove(conn: Conn, pieceId: string, cells: Coord[], r: number, c: number): void {
@@ -331,10 +515,7 @@ export class Room {
     if (!hasAnyMove(s.board, s.players[next].hand, s.cfg)) {
       const scores: [number, number] = [s.players[0].score, s.players[1].score];
       const winner: 0 | 1 | -1 = scores[0] > scores[1] ? 0 : scores[1] > scores[0] ? 1 : -1;
-      s.status = "over";
-      s.result = { winner, scores, reason: "deadlock" };
-      this.stopTimer();
-      this.reportToLeaderboard(winner);
+      this.finish(winner, "deadlock");
     } else {
       this.resetDeadline();
     }
@@ -350,12 +531,19 @@ export class Room {
     if (s.status !== "playing") return;
     const idx = s.players.findIndex((p) => p.conn === conn);
     if (idx === -1) return;
-    const winner: 0 | 1 = (1 - idx) as 0 | 1;
+    this.finish((1 - idx) as 0 | 1, reason);
+    this.broadcastState();
+  }
+
+  /** Единая точка завершения матча: статус, результат, таймеры, отчёт. */
+  private finish(winner: 0 | 1 | -1, reason: EndReason): void {
+    const s = this.state;
     s.status = "over";
     s.result = { winner, scores: [s.players[0].score, s.players[1].score], reason };
+    this.frozenTurnMs = null;
     this.stopTimer();
-    this.reportToLeaderboard(winner);
-    this.broadcastState();
+    this.clearGrace();
+    this.reportToLeaderboard(winner, reason);
   }
 
   private handleRematch(conn: Conn, wanted: boolean): void {
@@ -415,11 +603,7 @@ export class Room {
     }
     const now = Date.now();
     if (now >= s.turnDeadline) {
-      const winner: 0 | 1 = (1 - s.current) as 0 | 1;
-      s.status = "over";
-      s.result = { winner, scores: [s.players[0].score, s.players[1].score], reason: "timeout" };
-      this.stopTimer();
-      this.reportToLeaderboard(winner);
+      this.finish((1 - s.current) as 0 | 1, "timeout");
       this.broadcastState();
       return;
     }
@@ -427,14 +611,42 @@ export class Room {
   }
 
   // ─── helpers ───────────────────────────────────────────────────────────
-  private reportToLeaderboard(winner: 0 | 1 | -1): void {
+  private reportToLeaderboard(winner: 0 | 1 | -1, reason: EndReason): void {
     const s = this.state;
-    const elos = this.onMatchOver({
-      participants: [s.participants[0], s.participants[1]],
-      winner,
-    });
-    // Прокидываем новые рейтинги в финальный result (для ELO-ачивок клиента).
-    if (s.result) s.result.elos = elos;
+    // Рейтинг невозможен, если так решено при создании комнаты (непроверенный
+    // игрок) либо партия шла по клиентским правилам.
+    const roomRateable = this.opts.rateable !== false;
+    const rateable = roomRateable && !s.customCfg;
+    const unratedReason: UnratedReason | undefined = rateable
+      ? undefined
+      : !roomRateable
+        ? (this.opts.unratedReason ?? "unverified")
+        : "custom_config";
+    let raw: [number, number] | MatchOutcome;
+    try {
+      raw = this.onMatchOver({
+        participants: [s.participants[0], s.participants[1]],
+        winner,
+        moves: s.turnCount,
+        reason,
+        roomId: this.id,
+        rateable,
+        unratedReason,
+      });
+    } catch (err) {
+      // Сбой учёта не должен ломать завершение матча у игроков.
+      console.error("[room] onMatchOver failed:", err);
+      return;
+    }
+    if (!s.result) return;
+    if (Array.isArray(raw)) {
+      // Прокидываем новые рейтинги в финальный result (для ELO-ачивок клиента).
+      s.result.elos = raw;
+      return;
+    }
+    s.result.elos = raw.elos;
+    s.result.rated = raw.rated;
+    if (!raw.rated) s.result.unratedReason = raw.unratedReason;
   }
 
   private notifyOpponentLeft(slot: number): void {
@@ -488,6 +700,16 @@ export class Room {
 
   private send(conn: Conn, msg: RoomServer2Client): void {
     safeSend(conn, JSON.stringify(msg));
+  }
+}
+
+/** Жёстко рвёт заменённое соединение (terminate, если есть; иначе close). */
+function dropConn(conn: Conn): void {
+  try {
+    if (typeof conn.terminate === "function") conn.terminate();
+    else conn.close();
+  } catch {
+    /* ignore */
   }
 }
 
