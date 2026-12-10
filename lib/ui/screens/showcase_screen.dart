@@ -6,7 +6,13 @@
 ///   кнопкой «В эфир». Партию ведёт существующий `GameNotifier` (botvbot сам
 ///   ходит за обоих); по окончании — пауза и новая партия с новым seed.
 ///   Кнопка «В эфир» запускает браузерный захват/запись клипа ([Broadcaster]);
-///   прямой RTMP-эфир на YouTube требует серверного релея (🔒).
+///   эфир на YouTube идёт через релей (`npm run stream:relay`).
+///
+///   Зрительские надстройки (только здесь, правила ядра не меняются):
+///   цель партии — отрыв в [_showcaseLeadToWin] очков (досрочная победа,
+///   считает ViewModel по `MatchConfig.leadToWin`), ровный темп — один ход в
+///   [_showcaseMoveDelay], и ряд «на подходе» ([_UpcomingRow]) с руками обоих
+///   ИИ и следующей фигурой из мешка. [_GoalBar] показывает прогресс отрыва.
 ///
 /// Соответствие ROADMAP: дополнительный showcase-режим (вне § 1–11; промо).
 library;
@@ -19,11 +25,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../game/game_notifier.dart';
+import '../../game/game_state.dart';
 import '../../game/match_config.dart';
 import '../../showcase/broadcast.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
 import '../widgets/board_view.dart';
+import '../widgets/mini_piece.dart';
 import '../widgets/scoreboard.dart';
 
 /// Экран режима «Авто-шоу».
@@ -44,6 +52,19 @@ const String _defaultRelayUrl = String.fromEnvironment(
   'STREAM_RELAY',
   defaultValue: 'ws://localhost:2000',
 );
+
+/// Отрыв по очкам, дающий досрочную победу в Авто-шоу.
+const int _showcaseLeadToWin = 500;
+
+/// Подписи игроков в кадре. Кадр Авто-шоу англоязычный: это контент для
+/// международной аудитории (эфиры, Shorts); диалоги оператора — на русском.
+const List<String> _showcaseNames = ['AI 1', 'AI 2'];
+
+/// Адрес игры в подписи под доской (призыв для зрителя).
+const String _showcasePlayUrl = 'alshfu.github.io/block-puzzle-pvp';
+
+/// Пауза между ходами ИИ в Авто-шоу (ровный темп для зрителя).
+const Duration _showcaseMoveDelay = Duration(milliseconds: 500);
 
 class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
   final Broadcaster _broadcaster = Broadcaster();
@@ -75,8 +96,13 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
     };
   }
 
-  MatchConfig _makeConfig(int seed) =>
-      MatchConfig(mode: MatchMode.botvbot, seed: seed, botLevel: BotLevel.hard);
+  MatchConfig _makeConfig(int seed) => MatchConfig(
+    mode: MatchMode.botvbot,
+    seed: seed,
+    botLevel: BotLevel.hard,
+    leadToWin: _showcaseLeadToWin,
+    botThinkDelay: _showcaseMoveDelay,
+  );
 
   @override
   void dispose() {
@@ -230,6 +256,9 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
   Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<BlockDuelTheme>()!;
     final state = ref.watch(gameProvider(_config));
+    // На низких окнах (кадр 9:16 получается крошечным) оставляем только табло
+    // и доску: цель и ряд «на подходе» туда не помещаются.
+    final roomy = MediaQuery.sizeOf(context).height >= 560;
 
     // Авто-перезапуск партии по окончании.
     ref.listen(gameProvider(_config), (prev, next) {
@@ -271,8 +300,20 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                         recording: _recording,
                       ),
                       const SizedBox(height: 10),
-                      Scoreboard(state: state, theme: tokens, solo: false),
-                      const SizedBox(height: 12),
+                      Scoreboard(
+                        state: state,
+                        theme: tokens,
+                        solo: false,
+                        names: _showcaseNames,
+                        turnLabel: 'turn',
+                      ),
+                      if (roomy) ...[
+                        const SizedBox(height: 8),
+                        _GoalBar(state: state, tokens: tokens),
+                        const SizedBox(height: 8),
+                        _UpcomingRow(state: state, tokens: tokens),
+                      ],
+                      const SizedBox(height: 10),
                       Expanded(
                         child: Center(
                           child: BoardView(
@@ -287,16 +328,18 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                       Text(
                         state.gameOver
                             ? (state.winner == null
-                                  ? 'Ничья — новая партия…'
-                                  : 'Победил Игрок ${state.winner! + 1} — новая партия…')
-                            : 'BlockDuel 9×9 · ИИ против ИИ',
+                                  ? 'Draw — next game…'
+                                  : '${_showcaseNames[state.winner!]} wins — next game…')
+                            : 'Play free: $_showcasePlayUrl',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: tokens.muted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                      // Место под кнопку «В эфир», чтобы подпись не пряталась.
+                      if (roomy) const SizedBox(height: 52),
                     ],
                   ),
                 ),
@@ -338,8 +381,8 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                   ),
                   label: Text(
                     _streaming
-                        ? 'Стоп · завершить эфир'
-                        : (_recording ? 'Стоп · сохранить' : 'В эфир'),
+                        ? 'Stop · end stream'
+                        : (_recording ? 'Stop · save' : 'Go live'),
                   ),
                 ),
               ),
@@ -388,11 +431,11 @@ class _LiveHeaderState extends State<_LiveHeader>
   Widget build(BuildContext context) {
     final t = widget.tokens;
     // «LIVE» — только при реальном эфире, «REC» — при записи клипа; в покое
-    // честное «ДЕМО» приглушённым цветом без пульсации.
+    // честное «AI vs AI» приглушённым цветом без пульсации.
     final active = widget.streaming || widget.recording;
     final label = widget.streaming
         ? 'LIVE'
-        : (widget.recording ? 'REC' : 'ДЕМО');
+        : (widget.recording ? 'REC' : 'AI vs AI');
     final color = active ? t.bad : t.muted;
     // Кадр 9:16 на низком окне бывает уже шапки — ужимаем, а не переполняем.
     return FittedBox(
@@ -440,6 +483,119 @@ class _LiveHeaderState extends State<_LiveHeader>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Цель партии: полоса прогресса отрыва лидера до [_showcaseLeadToWin] очков.
+class _GoalBar extends StatelessWidget {
+  final GameState state;
+  final BlockDuelTheme tokens;
+
+  const _GoalBar({required this.state, required this.tokens});
+
+  @override
+  Widget build(BuildContext context) {
+    final diff = state.players[0].score - state.players[1].score;
+    final gap = diff.abs();
+    final leaderColor = diff == 0
+        ? tokens.muted
+        : tokens.playerColor(diff > 0 ? 0 : 1);
+    final status = diff == 0 ? 'tied' : 'lead $gap';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '🎯 Goal: lead by $_showcaseLeadToWin pts to win · $status',
+            maxLines: 1,
+            style: TextStyle(
+              color: tokens.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: (gap / _showcaseLeadToWin).clamp(0.0, 1.0),
+            minHeight: 6,
+            backgroundColor: tokens.line,
+            valueColor: AlwaysStoppedAnimation(leaderColor),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ряд «на подходе»: рука каждого ИИ и следующая фигура из его мешка.
+class _UpcomingRow extends StatelessWidget {
+  final GameState state;
+  final BlockDuelTheme tokens;
+
+  const _UpcomingRow({required this.state, required this.tokens});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (int player = 0; player < 2; player++) ...[
+          if (player == 1) const SizedBox(width: 8),
+          Expanded(child: _panel(player)),
+        ],
+      ],
+    );
+  }
+
+  /// Панель одного игрока: рука, стрелка, приглушённая следующая фигура.
+  Widget _panel(int player) {
+    final hand = state.players[player].hand;
+    final next = state.nextPieces.length > player
+        ? state.nextPieces[player]
+        : null;
+    final active = !state.gameOver && state.current == player;
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: tokens.bg.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: active ? tokens.playerColor(player) : tokens.line,
+        ),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final piece in hand)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: MiniPiece(
+                  cells: piece.cells,
+                  owner: player,
+                  cellSize: 11,
+                ),
+              ),
+            if (next != null) ...[
+              Icon(Icons.chevron_left_rounded, size: 16, color: tokens.muted),
+              Opacity(
+                opacity: 0.45,
+                child: MiniPiece(
+                  cells: baseShapes[next]!,
+                  owner: player,
+                  cellSize: 11,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

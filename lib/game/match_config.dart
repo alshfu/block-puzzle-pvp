@@ -43,6 +43,16 @@ class MatchConfig {
   /// Продолжить ли сохранённую партию с этим seed (resume), а не начать новую.
   final bool resume;
 
+  /// Досрочная победа по отрыву: партия завершается, как только разница в
+  /// счёте достигает этого значения. `null` (по умолчанию) — правила ТЗ без
+  /// изменений, игра идёт до тупика. Это надстройка зрительского «Авто-шоу»,
+  /// а не правило ядра: в онлайне и обычных режимах не используется.
+  final int? leadToWin;
+
+  /// Фиксированная пауза перед ходом бота. `null` — берётся из настроек
+  /// пользователя (`botDelayMs`). Нужна «Авто-шоу» для ровного темпа эфира.
+  final Duration? botThinkDelay;
+
   /// Создаёт конфигурацию партии.
   const MatchConfig({
     required this.mode,
@@ -50,6 +60,8 @@ class MatchConfig {
     this.botLevel = BotLevel.medium,
     this.cfg = defaultConfig,
     this.resume = false,
+    this.leadToWin,
+    this.botThinkDelay,
   });
 
   /// Является ли игрок [player] (0/1) ботом в этом режиме.
@@ -79,9 +91,18 @@ class MatchConfig {
       other.botLevel == botLevel &&
       other.seed == seed &&
       other.resume == resume &&
+      other.leadToWin == leadToWin &&
+      other.botThinkDelay == botThinkDelay &&
       identical(other.cfg, cfg);
 
   @override
-  int get hashCode =>
-      Object.hash(mode, botLevel, seed, resume, identityHashCode(cfg));
+  int get hashCode => Object.hash(
+    mode,
+    botLevel,
+    seed,
+    resume,
+    leadToWin,
+    botThinkDelay,
+    identityHashCode(cfg),
+  );
 }

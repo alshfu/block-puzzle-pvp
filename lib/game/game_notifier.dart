@@ -528,8 +528,14 @@ class GameNotifier extends Notifier<GameState> {
       nextPieces: _peekNext(),
     );
 
-    // Тупик: следующий игрок не может сходить — партия окончена.
-    if (!hasAnyMove(board, players[next].hand, config.cfg)) {
+    // Досрочная победа по отрыву (только если задана в конфиге, см.
+    // [MatchConfig.leadToWin]) либо тупик: следующий игрок не может сходить.
+    final lead = config.leadToWin;
+    final leadReached =
+        lead != null &&
+        !config.isSolo &&
+        (players[0].score - players[1].score).abs() >= lead;
+    if (leadReached || !hasAnyMove(board, players[next].hand, config.cfg)) {
       nextState = _finishGame(nextState);
     }
 
@@ -561,9 +567,13 @@ class GameNotifier extends Notifier<GameState> {
     _blitzTicker?.cancel();
     if (s.gameOver || s.paused) return;
     if (config.isBot(s.current)) {
+      final fixed = config.botThinkDelay;
       final delayMs = ref.read(settingsControllerProvider).botDelayMs;
       _botTimer = Timer(
-        delayMs > 0 ? Duration(milliseconds: delayMs) : _botThinkDelayDefault,
+        fixed ??
+            (delayMs > 0
+                ? Duration(milliseconds: delayMs)
+                : _botThinkDelayDefault),
         _botMove,
       );
       return;

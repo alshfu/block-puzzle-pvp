@@ -6,7 +6,7 @@
  * `--auto-accept-this-tab-capture` убирает диалог выбора) и шлёт WebM-чанки на
  * релей `server/stream-relay.ts` по тому же протоколу, что и кнопка «В эфир»
  * (`lib/showcase/broadcast_web.dart`): первый фрейм — JSON `start` с ключом,
- * далее бинарные чанки раз в секунду.
+ * далее бинарные чанки (здесь — 4 раза в секунду).
  *
  * Запуск (релей должен уже работать: `npm run stream:relay`):
  *   YT_STREAM_KEY=xxxx-xxxx-xxxx-xxxx node tools/go-live.mjs
@@ -76,6 +76,20 @@ console.log("[go-live] страница загружена, начинаю за�
 
 /** Код, исполняемый в странице: захват вкладки → MediaRecorder → WS-релей. */
 const startCapture = async ({ relay, key }) => {
+  // Захват вкладки отдаёт кадры только при перерисовке: пока доска неподвижна,
+  // поток замирает, и YouTube жалуется на нехватку видео. Двухпиксельная точка
+  // в углу, меняющая оттенок каждый кадр, заставляет Chrome рисовать постоянно.
+  const dot = document.createElement("div");
+  dot.style.cssText =
+    "position:fixed;right:0;bottom:0;width:2px;height:2px;z-index:2147483647;pointer-events:none";
+  document.body.appendChild(dot);
+  let flip = false;
+  const tick = () => {
+    flip = !flip;
+    dot.style.background = flip ? "#0b0e14" : "#0c0f15";
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
   const stream = await navigator.mediaDevices.getDisplayMedia({
     video: { frameRate: 30 },
     audio: false,
@@ -106,7 +120,7 @@ const startCapture = async ({ relay, key }) => {
     stream.getTracks().forEach((t) => t.stop());
     if (ws.readyState === WebSocket.OPEN) ws.close();
   };
-  rec.start(1000);
+  rec.start(250); // мелкие чанки → ровная подача на ингест
   window.__goLiveStop = () => rec.stop();
   const s = stream.getVideoTracks()[0].getSettings();
   return `${s.width}x${s.height}`;

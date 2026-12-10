@@ -23,28 +23,42 @@ class Scoreboard extends StatelessWidget {
   /// Соло-режим (аркада): показываем только карточку игрока 0.
   final bool solo;
 
+  /// Подписи игроков вместо имён из состояния (индексы 0/1). `null` — имена
+  /// из [GameState]. Нужны «Авто-шоу», где интерфейс кадра англоязычный.
+  final List<String>? names;
+
+  /// Подпись активного игрока после имени («ход»).
+  final String turnLabel;
+
   /// Создаёт скорборд.
   const Scoreboard({
     super.key,
     required this.state,
     required this.theme,
     this.solo = false,
+    this.names,
+    this.turnLabel = 'ход',
   });
+
+  /// Карточка игрока [player] с подписями этого скорборда.
+  Widget _card(int player) => _PlayerCard(
+    state: state,
+    player: player,
+    theme: theme,
+    name: names?[player],
+    turnLabel: turnLabel,
+  );
 
   @override
   Widget build(BuildContext context) {
     if (solo) {
-      return _PlayerCard(state: state, player: 0, theme: theme);
+      return _card(0);
     }
     return Row(
       children: [
-        Expanded(
-          child: _PlayerCard(state: state, player: 0, theme: theme),
-        ),
+        Expanded(child: _card(0)),
         const SizedBox(width: 10),
-        Expanded(
-          child: _PlayerCard(state: state, player: 1, theme: theme),
-        ),
+        Expanded(child: _card(1)),
       ],
     );
   }
@@ -56,15 +70,24 @@ class _PlayerCard extends StatelessWidget {
   final int player;
   final BlockDuelTheme theme;
 
+  /// Подпись вместо имени из состояния (`null` — имя игрока).
+  final String? name;
+
+  /// Подпись активного игрока после имени.
+  final String turnLabel;
+
   const _PlayerCard({
     required this.state,
     required this.player,
     required this.theme,
+    required this.turnLabel,
+    this.name,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = state.players[player];
+    final label = name ?? p.name;
     final active = !state.gameOver && state.current == player;
     final color = theme.playerColor(player);
     return AnimatedContainer(
@@ -103,7 +126,7 @@ class _PlayerCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  active ? '${p.name} · ход' : p.name,
+                  active ? '$label · $turnLabel' : label,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: theme.ink,

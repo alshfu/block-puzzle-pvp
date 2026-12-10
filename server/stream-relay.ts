@@ -19,6 +19,8 @@
  *   STREAM_PORT      — порт WS (по умолчанию 2000)
  *   RTMP_BASE        — база ингеста (по умолч. rtmp://a.rtmp.youtube.com/live2)
  *   ALLOWED_ORIGINS  — CSV допустимых Origin (пусто → все)
+ *   VIDEO_KBPS       — битрейт видео, кбит/с (по умолч. 4500; на слабом или
+ *                      проксируемом канале снизить, напр. до 2500)
  *
  * ⚠️ Деплой и проверку реального эфира делает пользователь на VPS — здесь
  * только код релея (на VPS он сейчас не развёрнут).
@@ -34,6 +36,12 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
   .split(",")
   .map((s) => s.trim())
   .filter((s) => s.length > 0);
+
+/** Битрейт видео, кбит/с (целое 500..9000; по умолчанию 4500). */
+const VIDEO_KBPS = Math.min(
+  9000,
+  Math.max(500, parseInt(process.env.VIDEO_KBPS ?? "4500", 10) || 4500),
+);
 
 /** Допустимый формат ключа трансляции YouTube (буквы/цифры/дефис, 8..60). */
 const STREAM_KEY_RE = /^[A-Za-z0-9-]{8,60}$/;
@@ -71,11 +79,11 @@ function ffmpegArgs(rtmpUrl: string): string[] {
     "-pix_fmt",
     "yuv420p",
     "-b:v",
-    "4500k",
+    `${VIDEO_KBPS}k`,
     "-maxrate",
-    "4500k",
+    `${VIDEO_KBPS}k`,
     "-bufsize",
-    "9000k",
+    `${VIDEO_KBPS * 2}k`,
     "-g",
     "60",
     // Аудио AAC.
