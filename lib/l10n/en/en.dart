@@ -12,6 +12,7 @@ library;
 
 import 'achievements.dart';
 import 'common.dart';
+import 'game.dart';
 import 'game_input.dart';
 import 'menu_setup.dart';
 import 'modes.dart';
@@ -47,4 +48,5 @@ const List<Map<String, String>> enParts = [
   enSettingsMisc,
   enPuzzle,
   enGameInput,
+  enGame,
 ];

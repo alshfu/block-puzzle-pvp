@@ -310,7 +310,7 @@ Board decodeBoard(String encoded) {
   const expected = boardSize * boardSize;
   if (encoded.length != expected) {
     throw FormatException(
-      'decodeBoard: длина ${encoded.length}, ожидалось $expected (битый save)',
+      'decodeBoard: длина ${encoded.length}, ожидалось $expected (битый save)', // l10n-ignore
     );
   }
   final board = emptyBoard();
@@ -320,7 +320,7 @@ Board decodeBoard(String encoded) {
     final owner = int.tryParse(ch);
     if (owner == null) {
       throw FormatException(
-        'decodeBoard: недопустимый символ «$ch» на позиции $i',
+        'decodeBoard: недопустимый символ «$ch» на позиции $i', // l10n-ignore
       );
     }
     board[i ~/ boardSize][i % boardSize] = Cell(filled: true, owner: owner);

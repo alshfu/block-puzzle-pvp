@@ -471,8 +471,8 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen>
                 const SizedBox(height: 16),
                 Text(
                   lost
-                      ? 'Не удалось подключиться к матчу'
-                      : 'Подключение к матчу…',
+                      ? tr('Не удалось подключиться к матчу')
+                      : tr('Подключение к матчу…'),
                   key: lost ? const Key('online-connect-failed') : null,
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -767,7 +767,7 @@ class _TopBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            'Переподключение…',
+            tr('Переподключение…'),
             style: TextStyle(color: theme.muted, fontSize: 12),
           ),
         ],
@@ -775,7 +775,7 @@ class _TopBar extends StatelessWidget {
           Icon(Icons.cloud_off_outlined, color: theme.bad, size: 14),
           const SizedBox(width: 6),
           Text(
-            'Нет связи',
+            tr('Нет связи'),
             key: const Key('online-connection-lost'),
             style: TextStyle(color: theme.bad, fontSize: 12),
           ),
@@ -785,7 +785,7 @@ class _TopBar extends StatelessWidget {
           _Chip(
             theme: theme,
             icon: Icons.flag_outlined,
-            label: 'Сдаться',
+            label: tr('Сдаться'),
             onTap: onResign!,
           ),
         ],
@@ -819,7 +819,7 @@ class _Controls extends StatelessWidget {
         height: 38,
         child: Center(
           child: Text(
-            'Ход соперника…',
+            tr('Ход соперника…'),
             style: TextStyle(color: theme.muted, fontSize: 13),
           ),
         ),
@@ -830,7 +830,7 @@ class _Controls extends StatelessWidget {
         height: 38,
         child: Center(
           child: Text(
-            'выбери фигуру, затем тапни по доске',
+            tr('выбери фигуру, затем нажми на доску'),
             style: TextStyle(color: theme.muted, fontSize: 13),
           ),
         ),

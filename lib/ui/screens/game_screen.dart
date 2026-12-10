@@ -54,6 +54,7 @@ import '../../game/match_config.dart';
 import '../../game/match_settlement.dart';
 import '../../game/saved_game.dart';
 import '../../game/saved_game_store.dart';
+import '../../l10n/tr.dart';
 import '../../pilot/developer.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
@@ -964,7 +965,7 @@ class _TopBar extends StatelessWidget {
         _IconButton(
           theme: theme,
           icon: Icons.refresh,
-          label: 'Новая',
+          label: tr('Новая'),
           onTap: onNewGame,
         ),
       ],
@@ -997,7 +998,7 @@ class _Controls extends StatelessWidget {
         height: 38,
         child: Center(
           child: Text(
-            'Ход бота…',
+            tr('Ход бота…'),
             style: TextStyle(color: theme.muted, fontSize: 13),
           ),
         ),
@@ -1008,7 +1009,7 @@ class _Controls extends StatelessWidget {
         height: 38,
         child: Center(
           child: Text(
-            'выбери фигуру, затем тапни по доске',
+            tr('выбери фигуру, затем нажми на доску'),
             style: TextStyle(color: theme.muted, fontSize: 13),
           ),
         ),
@@ -1146,11 +1147,11 @@ class _ScoreBreakdownBlock extends StatelessWidget {
       ),
       child: Column(
         children: [
-          row('База', base),
-          row('Бонусы (комбо/мульти/скорость)', bonus),
+          row(tr('База'), base),
+          row(tr('Бонусы (комбо/мульти/скорость)'), bonus),
           if (perfect > 0) row('Perfect', perfect),
           Divider(color: theme.line, height: 12),
-          row('Итого (ты)', total, strong: true),
+          row(tr('Итого (ты)'), total, strong: true),
         ],
       ),
     );
@@ -1235,8 +1236,10 @@ class _GameOverOverlay extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             solo
-                ? 'Игра окончена'
-                : (winnerName == null ? 'Ничья' : 'Победил $winnerName'),
+                ? tr('Игра окончена')
+                : (winnerName == null
+                      ? tr('Ничья')
+                      : tr('Победил {name}', {'name': tr(winnerName!)})),
             style: TextStyle(
               color: theme.ink,
               fontSize: 22,
@@ -1246,7 +1249,9 @@ class _GameOverOverlay extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            solo ? 'счёт ${scores[0]}' : 'счёт ${scores[0]} : ${scores[1]}',
+            solo
+                ? tr('счёт {a}', {'a': scores[0]})
+                : tr('счёт {a} : {b}', {'a': scores[0], 'b': scores[1]}),
             style: TextStyle(
               color: theme.muted,
               fontSize: 15,
@@ -1307,7 +1312,7 @@ class _GameOverOverlay extends StatelessWidget {
                   Icon(Icons.local_fire_department, size: 16, color: theme.p0),
                   const SizedBox(width: 6),
                   Text(
-                    'Серия побед ×$winStreak',
+                    tr('Серия побед ×{n}', {'n': winStreak}),
                     style: TextStyle(
                       color: theme.p0,
                       fontSize: 13,
@@ -1322,7 +1327,7 @@ class _GameOverOverlay extends StatelessWidget {
           if (achievements.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
-              'Новые ачивки',
+              tr('Новые ачивки'),
               style: TextStyle(color: theme.muted, fontSize: 11),
             ),
             const SizedBox(height: 4),

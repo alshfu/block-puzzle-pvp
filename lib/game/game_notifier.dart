@@ -425,7 +425,7 @@ class GameNotifier extends Notifier<GameState> {
     _botRng = Mulberry32(config.seed + 777);
     _forceRng = Mulberry32(config.seed + 999);
     final names = [
-      config.isSolo ? 'Ты' : 'Игрок 1',
+      config.mode == MatchMode.hotseat ? 'Игрок 1' : 'Ты',
       config.mode == MatchMode.hotseat ? 'Игрок 2' : 'Бот',
     ];
     // Игроку 0 (человеку) гарантируем валидный стартовый hand (ROADMAP § 8.3) —
