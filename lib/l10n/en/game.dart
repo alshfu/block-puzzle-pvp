@@ -24,4 +24,6 @@ const Map<String, String> enGame = {
   'Переподключение…': 'Reconnecting…',
   'Нет связи': 'No connection',
   'Сдаться': 'Resign',
+  'Бот 1': 'Bot 1',
+  'Бот 2': 'Bot 2',
 };

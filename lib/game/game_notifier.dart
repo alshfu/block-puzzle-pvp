@@ -425,8 +425,16 @@ class GameNotifier extends Notifier<GameState> {
     _botRng = Mulberry32(config.seed + 777);
     _forceRng = Mulberry32(config.seed + 999);
     final names = [
-      config.mode == MatchMode.hotseat ? 'Игрок 1' : 'Ты',
-      config.mode == MatchMode.hotseat ? 'Игрок 2' : 'Бот',
+      switch (config.mode) {
+        MatchMode.hotseat => 'Игрок 1',
+        MatchMode.botvbot => 'Бот 1',
+        _ => 'Ты',
+      },
+      switch (config.mode) {
+        MatchMode.hotseat => 'Игрок 2',
+        MatchMode.botvbot => 'Бот 2',
+        _ => 'Бот',
+      },
     ];
     // Игроку 0 (человеку) гарантируем валидный стартовый hand (ROADMAP § 8.3) —
     // на пустой доске это защитная проверка (последовательность мешка та же).

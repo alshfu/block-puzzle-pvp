@@ -24,9 +24,8 @@ import '../test/invariants/support.dart';
 
 const _size = Size(1920, 1080);
 
-String _settings(String theme) =>
-    '{"soundOn":false,"musicOn":false,"reduceMotion":true,'
-    '"language":"en","theme":"$theme"}';
+const _settings =
+    '{"soundOn":false,"musicOn":false,"reduceMotion":true,"language":"en"}';
 
 Future<void> _loadIconFont() async {
   // Material Icons лежат в кэше Flutter SDK; без них иконки — пустые квадраты.
@@ -46,11 +45,11 @@ void main() {
 
   const shots = <(String, String, String)>[
     ('01_menu', '/', 'night'),
-    ('02_game', '/game/bot', 'night'),
+    ('02_game', '/game/botvbot', 'night'),
     ('03_silhouettes', '/puzzle', 'candy'),
     ('04_achievements', '/achievements', 'night'),
     ('05_theme_builder', '/theme-builder', 'neutral'),
-    ('06_game_candy', '/game/bot', 'candy'),
+    ('06_game_candy', '/game/botvbot', 'candy'),
   ];
 
   for (final (name, route, theme) in shots) {
@@ -60,9 +59,18 @@ void main() {
         tester,
         route: route,
         size: _size,
-        prefsValues: {PrefKeys.settings: _settings(theme)},
+        prefsValues: {PrefKeys.settings: _settings, PrefKeys.theme: theme},
       );
       await settle(tester, 12);
+      if (route.startsWith('/game/')) {
+        // Партия ИИ против ИИ: даём сыграть несколько десятков ходов, чтобы
+        // на снимке была живая позиция, а не пустая доска.
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        // Дать доиграть анимации подсветки активного игрока.
+        await tester.pump(const Duration(milliseconds: 400));
+      }
       await expectLater(
         find.byType(MaterialApp).first,
         matchesGoldenFile('../steam/store/screenshots/$name.png'),
