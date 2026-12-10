@@ -16,6 +16,7 @@ import '../../achievements/achievement.dart';
 import '../../achievements/achievements_controller.dart';
 import '../../achievements/definitions.dart';
 import '../design_tokens.dart';
+import '../widgets/game_glyph.dart';
 import '../widgets/screen_scaffold.dart';
 
 /// Заголовки категорий.
@@ -156,7 +157,11 @@ class _AchievementTile extends StatelessWidget {
                   ? Icon(Icons.help_outline, size: 24, color: theme.muted)
                   : Opacity(
                       opacity: unlocked ? 1 : 0.45,
-                      child: Text(icon, style: const TextStyle(fontSize: 24)),
+                      child: GameGlyph(
+                        icon,
+                        size: 24,
+                        color: unlocked ? theme.p0 : theme.ink,
+                      ),
                     ),
             ),
             const SizedBox(width: 12),

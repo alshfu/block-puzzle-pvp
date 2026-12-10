@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import '../../daily/daily.dart';
 import '../../daily/daily_controller.dart';
 import '../design_tokens.dart';
+import '../widgets/game_glyph.dart';
 import '../widgets/reward_label.dart';
 import '../widgets/screen_scaffold.dart';
 
@@ -115,7 +116,11 @@ class _QuestTile extends StatelessWidget {
                   color: theme.ink.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(theme.btnRadius),
                 ),
-                child: Text(quest.icon, style: const TextStyle(fontSize: 22)),
+                child: GameGlyph(
+                  quest.icon,
+                  size: 24,
+                  color: done ? theme.good : theme.ink,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

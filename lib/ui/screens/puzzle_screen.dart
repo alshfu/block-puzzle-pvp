@@ -736,8 +736,10 @@ class _PlayTopBar extends StatelessWidget {
               ),
             ),
           ),
+          Icon(Icons.timer_outlined, size: 14, color: theme.muted),
+          const SizedBox(width: 3),
           Text(
-            '⏱ ${_fmt(elapsed)}   ходы $moves/$budget',
+            '${_fmt(elapsed)}   ходы $moves/$budget',
             style: TextStyle(color: theme.muted, fontSize: 12),
           ),
           IconButton(

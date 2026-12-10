@@ -289,7 +289,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Ключ трансляции из YouTube Studio → «Трансляции» → «Ключ '
+                'Ключ трансляции из YouTube Studio — «Трансляции» — «Ключ '
                 'трансляции». Релей (server/stream-relay.ts + ffmpeg) должен быть '
                 'развёрнут на сервере.',
                 style: TextStyle(
@@ -617,8 +617,10 @@ class _LiveHeaderState extends State<_LiveHeader>
             ),
           ),
           const SizedBox(width: 10),
+          Icon(Icons.square_rounded, size: 16, color: t.p0),
+          const SizedBox(width: 5),
           Text(
-            '🟦 BlockDuel',
+            'BlockDuel',
             style: TextStyle(
               color: t.ink,
               fontSize: 15,
@@ -659,14 +661,21 @@ class _GoalBar extends StatelessWidget {
       children: [
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            '🎯 Goal: lead by $lead pts to win · $status',
-            maxLines: 1,
-            style: TextStyle(
-              color: tokens.ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.track_changes, size: 15, color: tokens.ink),
+              const SizedBox(width: 5),
+              Text(
+                'Goal: lead by $lead pts to win · $status',
+                maxLines: 1,
+                style: TextStyle(
+                  color: tokens.ink,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 5),

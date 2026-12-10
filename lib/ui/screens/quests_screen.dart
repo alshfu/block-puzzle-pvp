@@ -19,6 +19,7 @@ import '../../quests/quest.dart';
 import '../../quests/quests_controller.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
+import '../widgets/game_glyph.dart';
 import '../widgets/reward_label.dart';
 
 /// Экран квестов с тремя вкладками.
@@ -247,7 +248,7 @@ class _QuestCard extends StatelessWidget {
                   color: tokens.ink.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(tokens.btnRadius),
                 ),
-                child: Text(icon, style: const TextStyle(fontSize: 20)),
+                child: GameGlyph(icon, size: 22, color: tokens.ink),
               ),
               const SizedBox(width: 12),
               Expanded(

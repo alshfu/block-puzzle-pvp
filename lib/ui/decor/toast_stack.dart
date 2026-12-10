@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../../achievements/achievement.dart';
 import '../design_tokens.dart';
+import '../widgets/game_glyph.dart';
 
 /// Стопка тостов, выровненная по верхнему краю.
 class ToastStack extends StatelessWidget {
@@ -156,7 +157,7 @@ class _ToastItemState extends State<_ToastItem>
                         color: t.p0.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(t.btnRadius),
                       ),
-                      child: Text(a.icon, style: const TextStyle(fontSize: 24)),
+                      child: GameGlyph(a.icon, size: 24, color: t.p0),
                     ),
                     const SizedBox(width: 12),
                     Flexible(

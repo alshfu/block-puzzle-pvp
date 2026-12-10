@@ -58,8 +58,10 @@ class ChallengeScreen extends ConsumerWidget {
         _card(
           tokens,
           children: [
+            Icon(Icons.smart_toy, size: 28, color: tokens.p0),
+            const SizedBox(height: 6),
             Text(
-              '🤖 Beat the AI live on stream',
+              'Beat the AI live on stream',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: tokens.ink,

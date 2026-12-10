@@ -62,7 +62,7 @@ const List<PowerupDef> powerupDefs = [
     description: 'Очищает выбранную строку. Очки идут тебе.',
     icon: '↔️',
     price: 3,
-    hint: 'тапни → клетка → строка чистится',
+    hint: 'тапни по клетке — строка чистится',
   ),
   PowerupDef(
     id: 'stick_col',
@@ -70,7 +70,7 @@ const List<PowerupDef> powerupDefs = [
     description: 'Очищает выбранный столбец. Очки идут тебе.',
     icon: '↕️',
     price: 3,
-    hint: 'тапни → клетка → столбец чистится',
+    hint: 'тапни по клетке — столбец чистится',
   ),
   PowerupDef(
     id: 'bomb_3x3',
@@ -78,7 +78,7 @@ const List<PowerupDef> powerupDefs = [
     description: 'Очищает квадрат 3×3 вокруг выбранной клетки',
     icon: '💣',
     price: 4,
-    hint: 'тапни → центр взрыва → бах',
+    hint: 'тапни по центру взрыва — бах',
   ),
   PowerupDef(
     id: 'auto_play',

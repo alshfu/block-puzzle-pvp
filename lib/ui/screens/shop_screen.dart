@@ -22,6 +22,7 @@ import '../../shop/skins.dart';
 import '../../shop/skins_controller.dart';
 import '../design_tokens.dart';
 import '../icons/game_icons.dart';
+import '../widgets/game_glyph.dart';
 import '../widgets/screen_scaffold.dart';
 
 /// Экран магазина.
@@ -143,7 +144,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       for (final s in skinDefs)
         _ShopCard(
           theme: t,
-          leading: Text(s.icon, style: const TextStyle(fontSize: 28)),
+          leading: GameGlyph(s.icon, size: 28, color: t.ink),
           ownedLabel: s.id == skins.equipped ? 'надет' : null,
           title: s.name,
           description: s.description,
