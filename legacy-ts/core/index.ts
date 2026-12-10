@@ -460,20 +460,51 @@ export interface BotWeights {
   oppThreat: number;  // штраф за то, что мы дарим сопернику простую очистку (Hard)
   noise: number;      // микрошум для разнообразия
   easyClearProb: number; // вероятность для Easy схватить очевидную очистку
+  // ─── Только Hard (поиск с просмотром вперёд). У Easy/Medium не заданы. ───
+  /** Сколько лучших по 1-ply оценке кандидатов раскрывать вглубь. */
+  searchWidth?: number;
+  /** Штраф за очки лучшего ответа соперника (его рука и комбо — открытая информация). */
+  oppReply?: number;
+  /** Вес очков нашего лучшего следующего хода оставшейся рукой. */
+  followUp?: number;
+  /** Бонус/штраф за ход, после которого соперник в тупике (партия кончается). */
+  deadlock?: number;
 }
 
 /**
- * Веса откалиброваны bot-vs-bot прогонами (tools/bot-sim.ts), 1000 партий на пару.
- * Целевая дифференциация уровней:
- *   easy vs medium: ~99% побед medium  (factual: 98.4%)
- *   easy vs hard:   ~99% побед hard    (factual: 99.3%)
- *   medium vs hard: hard уверенно лидирует (factual: 56.9% vs 38.3%, +18.6 п.п.)
- *   hard ms/move:   < 1мс (ТЗ: < 300мс)
+ * Что бот знает о партии помимо доски и своей руки. Всё это — открытая
+ * информация (руки, комбо и счёт обоих игроков видны на экране). Использует
+ * только Hard; без контекста Hard считает комбо нулевыми, а ответ соперника
+ * не просчитывает.
+ */
+export interface BotContext {
+  /** Текущее комбо бота. */
+  combo?: number;
+  /** Счёт бота. */
+  score?: number;
+  /** Рука соперника. */
+  oppHand?: PieceInstance[];
+  /** Текущее комбо соперника. */
+  oppCombo?: number;
+  /** Счёт соперника. */
+  oppScore?: number;
+}
+
+/**
+ * Веса откалиброваны bot-vs-bot прогонами (tools/bot-sim.ts), 1000 партий на пару,
+ * очки по полной формуле `scoreMoveDetailed` (как в игре и на сервере).
+ * Easy/Medium — жадная оценка одного хода (не менялись). Hard — поиск с
+ * просмотром вперёд, см. `chooseHardMove`. Все веса Hard — двоично-рациональные
+ * (кратны 1/4): арифметика оценки точная, поэтому TS и Dart дают один ход.
+ * Результаты калибровки — в шапке `tools/bot-sim.ts`.
  */
 export const BOT_WEIGHTS: Record<BotLevel, BotWeights> = {
   easy:   { gain:  6, nearLines: 0.0, holes: 0.0, oppThreat: 0.0, noise: 0,    easyClearProb: 0.30 },
   medium: { gain: 10, nearLines: 1.0, holes: 4.0, oppThreat: 0.0, noise: 0.01, easyClearProb: 0    },
-  hard:   { gain: 16, nearLines: 1.8, holes: 6.0, oppThreat: 1.2, noise: 0,    easyClearProb: 0    },
+  hard:   {
+    gain: 16, nearLines: 1.75, holes: 6.0, oppThreat: 1.25, noise: 0, easyClearProb: 0,
+    searchWidth: 24, oppReply: 16, followUp: 8, deadlock: 100000,
+  },
 };
 
 export function countHoles(board: Board): number {
@@ -555,10 +586,13 @@ export function chooseBotMove(
   cfg: RuleConfig,
   rng: () => number,
   weightsOverride?: BotWeights,
+  ctx?: BotContext,
 ): CandidateMove | null {
+  const w = weightsOverride ?? BOT_WEIGHTS[level];
+  if (level === "hard") return chooseHardMove(board, hand, cfg, w, ctx);
+
   const moves = enumerateMoves(board, hand, cfg);
   if (moves.length === 0) return null;
-  const w = weightsOverride ?? BOT_WEIGHTS[level];
 
   if (level === "easy") {
     if (rng() < w.easyClearProb) {
@@ -584,6 +618,339 @@ export function chooseBotMove(
     if (s > bestScore) { bestScore = s; best = m; }
   }
   return best;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Hard: поиск с просмотром вперёд на битовой доске
+// ─────────────────────────────────────────────────────────────
+//
+// Доска для поиска — 9 чисел по 9 бит (бит c строки r = клетка занята).
+// Все операции целочисленные и помещаются в 32 бита, поэтому одинаковы в
+// JS, Dart VM и dart2js. Порядок перебора ходов совпадает с enumerateMoves
+// (фигура → ориентация → строка → столбец): от него зависит выбор при равных
+// оценках.
+
+/** Маска полной строки (9 бит). */
+const FULL_ROW = 511;
+
+/** Число единичных бит для каждого 9-битного числа. */
+const POP9: number[] = (() => {
+  const t: number[] = [];
+  for (let i = 0; i < 512; i++) {
+    let n = 0;
+    for (let b = 0; b < SIZE; b++) if ((i >> b) & 1) n++;
+    t.push(n);
+  }
+  return t;
+})();
+
+/** Доска → битовые строки. */
+export function boardToBits(board: Board): number[] {
+  const rows: number[] = [];
+  for (let r = 0; r < SIZE; r++) {
+    let m = 0;
+    for (let c = 0; c < SIZE; c++) if (board[r][c].filled) m |= 1 << c;
+    rows.push(m);
+  }
+  return rows;
+}
+
+/** Ориентация фигуры в битовом виде. */
+interface BitShape {
+  piece: PieceInstance;
+  cells: Coord[];
+  /** Маска каждой строки фигуры (бит dc). */
+  masks: number[];
+  /** Высота и ширина. */
+  h: number;
+  w: number;
+}
+
+/** Все ориентации руки в порядке enumerateMoves. */
+function handShapes(hand: PieceInstance[], cfg: RuleConfig): BitShape[] {
+  const out: BitShape[] = [];
+  for (const piece of hand) {
+    for (const cells of orientations(piece.type, cfg.rotationEnabled, cfg.flipEnabled)) {
+      let maxR = 0;
+      let maxC = 0;
+      for (const [dr, dc] of cells) {
+        if (dr > maxR) maxR = dr;
+        if (dc > maxC) maxC = dc;
+      }
+      const masks: number[] = [];
+      for (let i = 0; i <= maxR; i++) masks.push(0);
+      for (const [dr, dc] of cells) masks[dr] |= 1 << dc;
+      out.push({ piece, cells, masks, h: maxR + 1, w: maxC + 1 });
+    }
+  }
+  return out;
+}
+
+/** Встаёт ли фигура якорем в (r, c). Границы проверяет вызывающий. */
+function fitsBits(rows: number[], masks: number[], r: number, c: number): boolean {
+  for (let i = 0; i < masks.length; i++) {
+    if ((rows[r + i] & (masks[i] << c)) !== 0) return false;
+  }
+  return true;
+}
+
+/**
+ * Ставит фигуру и применяет очистки; результат пишет в `out` (9 чисел).
+ * Возвращает упакованный итог: строки | столбцы << 4 | боксы << 8 |
+ * perfect << 12. Ноль — очисток не было.
+ */
+function simBits(rows: number[], masks: number[], r: number, c: number, out: number[]): number {
+  for (let i = 0; i < SIZE; i++) out[i] = rows[i];
+  for (let i = 0; i < masks.length; i++) out[r + i] |= masks[i] << c;
+
+  let rowFull = 0;
+  let nRows = 0;
+  let colFull = FULL_ROW;
+  for (let i = 0; i < SIZE; i++) {
+    const v = out[i];
+    if (v === FULL_ROW) { rowFull |= 1 << i; nRows++; }
+    colFull &= v;
+  }
+  let boxFull = 0;
+  let nBoxes = 0;
+  for (let k = 0; k < 3; k++) {
+    const a = out[k * 3] & out[k * 3 + 1] & out[k * 3 + 2];
+    if (a === 0) continue;
+    for (let j = 0; j < 3; j++) {
+      if (((a >> (j * 3)) & 7) === 7) { boxFull |= 1 << (k * 3 + j); nBoxes++; }
+    }
+  }
+  const nCols = POP9[colFull];
+  if (nRows + nCols + nBoxes === 0) return 0;
+
+  const keep = FULL_ROW ^ colFull;
+  for (let i = 0; i < SIZE; i++) {
+    out[i] = ((rowFull >> i) & 1) === 1 ? 0 : out[i] & keep;
+  }
+  for (let b = 0; b < SIZE; b++) {
+    if (((boxFull >> b) & 1) === 0) continue;
+    const br = Math.floor(b / 3) * 3;
+    const boxKeep = FULL_ROW ^ (7 << ((b % 3) * 3));
+    for (let i = 0; i < 3; i++) out[br + i] &= boxKeep;
+  }
+  let any = 0;
+  for (let i = 0; i < SIZE; i++) any |= out[i];
+  return nRows | (nCols << 4) | (nBoxes << 8) | (any === 0 ? 1 << 12 : 0);
+}
+
+/**
+ * Очки за ход по настоящей формуле игры (`scoreMoveDetailed`): типы линий,
+ * multi-clear, текущее комбо, placement-бонус, perfect. Speed-бонус не
+ * учитывается (он от таймера, а не от позиции). `packed` — итог simBits.
+ */
+function hardGain(packed: number, type: PieceType, combo: number, cfg: RuleConfig): number {
+  if (packed === 0) return cfg.placementBonus[type] ?? 0;
+  return scoreMoveDetailed({
+    rows: packed & 15,
+    cols: (packed >> 4) & 15,
+    boxes: (packed >> 8) & 15,
+    pieceType: type,
+    combo,
+    perfect: ((packed >> 12) & 1) === 1,
+    cfg,
+  }).total;
+}
+
+/** Сколько пустых клеток в линии k: 0..8 строки, 9..17 столбцы, 18..26 боксы. */
+function missingInLine(rows: number[], k: number): number {
+  if (k < SIZE) return SIZE - POP9[rows[k]];
+  if (k < 2 * SIZE) {
+    const c = k - SIZE;
+    let filled = 0;
+    for (let r = 0; r < SIZE; r++) filled += (rows[r] >> c) & 1;
+    return SIZE - filled;
+  }
+  const b = k - 2 * SIZE;
+  const br = Math.floor(b / 3) * 3;
+  const bc = (b % 3) * 3;
+  let filled = 0;
+  for (let i = 0; i < 3; i++) filled += POP9[(rows[br + i] >> bc) & 7];
+  return SIZE - filled;
+}
+
+/** `nearLines` на битовой доске (то же значение). */
+export function nearLinesBits(rows: number[]): number {
+  let score = 0;
+  for (let k = 0; k < 3 * SIZE; k++) {
+    const missing = missingInLine(rows, k);
+    if (missing === 1) score += 3;
+    else if (missing === 2) score += 1;
+  }
+  return score;
+}
+
+/** `opponentThreatGain` на битовой доске (то же значение). */
+export function threatBits(rows: number[]): number {
+  let n = 0;
+  for (let k = 0; k < 3 * SIZE; k++) if (missingInLine(rows, k) === 1) n++;
+  return n;
+}
+
+/** `countHoles` на битовой доске (то же значение). */
+export function holesBits(rows: number[]): number {
+  let holes = 0;
+  for (let r = 0; r < SIZE; r++) {
+    const v = rows[r];
+    const up = r === 0 ? FULL_ROW : rows[r - 1];
+    const down = r === SIZE - 1 ? FULL_ROW : rows[r + 1];
+    const left = ((v << 1) | 1) & FULL_ROW;
+    const right = (v >> 1) | (1 << (SIZE - 1));
+    holes += POP9[(FULL_ROW ^ v) & up & down & left & right];
+  }
+  return holes;
+}
+
+/**
+ * Лучший по очкам ход набора фигур на доске `rows` при комбо `combo`.
+ * Возвращает очки (−1, если ходов нет). При равенстве берётся первый по
+ * порядку перебора; доска после него копируется в `outBoard`.
+ */
+function bestGainBits(
+  rows: number[],
+  shapes: BitShape[],
+  skipPieceId: string | null,
+  combo: number,
+  cfg: RuleConfig,
+  scratch: number[],
+  outBoard: number[],
+): number {
+  let best = -1;
+  for (const sh of shapes) {
+    if (skipPieceId !== null && sh.piece.id === skipPieceId) continue;
+    for (let r = 0; r + sh.h <= SIZE; r++) {
+      for (let c = 0; c + sh.w <= SIZE; c++) {
+        if (!fitsBits(rows, sh.masks, r, c)) continue;
+        const packed = simBits(rows, sh.masks, r, c, scratch);
+        const g = hardGain(packed, sh.piece.type, combo, cfg);
+        if (g > best) {
+          best = g;
+          for (let i = 0; i < SIZE; i++) outBoard[i] = scratch[i];
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Ход уровня Hard. Два этапа:
+ *
+ * 1. Все ходы оцениваются на один ход вперёд:
+ *      gain·очки + nearLines·заготовки − holes·дырки − oppThreat·угрозы,
+ *    где очки — по настоящей формуле с текущим комбо бота.
+ * 2. `searchWidth` лучших раскрываются вглубь:
+ *      − oppReply · очки лучшего ответа соперника (его рука, его комбо);
+ *      + followUp · очки нашего лучшего следующего хода оставшейся рукой на
+ *        доске после этого ответа (комбо +1, если ход очищал, иначе 0);
+ *      ± deadlock, если соперник после хода в тупике: партия кончается, и
+ *        бот выигрывает или проигрывает по счёту.
+ *
+ * Rng не используется: ход полностью определён входами. Равные оценки
+ * разрешает порядок перебора (раньше — лучше).
+ */
+function chooseHardMove(
+  board: Board,
+  hand: PieceInstance[],
+  cfg: RuleConfig,
+  w: BotWeights,
+  ctx?: BotContext,
+): CandidateMove | null {
+  const rows = boardToBits(board);
+  const myCombo = ctx?.combo ?? 0;
+  const oppCombo = ctx?.oppCombo ?? 0;
+  const myShapes = handShapes(hand, cfg);
+  const oppShapes = handShapes(ctx?.oppHand ?? [], cfg);
+  const b1: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const b2: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const b3: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const scratch: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+  // Этап 1. Параллельные массивы: кандидат i = (shape, r, c, оценка, очки, очищал).
+  const cShape: number[] = [];
+  const cR: number[] = [];
+  const cC: number[] = [];
+  const cScore: number[] = [];
+  const cGain: number[] = [];
+  const cCleared: boolean[] = [];
+  for (let si = 0; si < myShapes.length; si++) {
+    const sh = myShapes[si];
+    for (let r = 0; r + sh.h <= SIZE; r++) {
+      for (let c = 0; c + sh.w <= SIZE; c++) {
+        if (!fitsBits(rows, sh.masks, r, c)) continue;
+        const packed = simBits(rows, sh.masks, r, c, b1);
+        const gain = hardGain(packed, sh.piece.type, myCombo, cfg);
+        let s =
+          w.gain * gain +
+          w.nearLines * nearLinesBits(b1) -
+          w.holes * holesBits(b1);
+        s -= w.oppThreat * threatBits(b1);
+        cShape.push(si);
+        cR.push(r);
+        cC.push(c);
+        cScore.push(s);
+        cGain.push(gain);
+        cCleared.push(packed !== 0);
+      }
+    }
+  }
+  const n = cScore.length;
+  if (n === 0) return null;
+
+  // Отбор лучших: по оценке, при равенстве — по порядку перебора. Компаратор
+  // полный (без равных элементов), так что стабильность сортировки не важна.
+  const order: number[] = [];
+  for (let i = 0; i < n; i++) order.push(i);
+  order.sort((a, b) => (cScore[a] !== cScore[b] ? (cScore[a] > cScore[b] ? -1 : 1) : a - b));
+  const width = Math.min(n, Math.max(1, w.searchWidth ?? 1));
+
+  // Этап 2.
+  const wOpp = w.oppReply ?? 0;
+  const wFollow = w.followUp ?? 0;
+  const wDeadlock = w.deadlock ?? 0;
+  const haveOpp = oppShapes.length > 0;
+  let best = -1;
+  let bestScore = -Infinity;
+  for (let k = 0; k < width; k++) {
+    const i = order[k];
+    const sh = myShapes[cShape[i]];
+    simBits(rows, sh.masks, cR[i], cC[i], b1);
+    let s = cScore[i];
+
+    // Ответ соперника. b2 — доска после него (или b1, если отвечать нечем).
+    for (let j = 0; j < SIZE; j++) b2[j] = b1[j];
+    let deadlocked = false;
+    if (haveOpp) {
+      const oppGain = bestGainBits(b1, oppShapes, null, oppCombo, cfg, scratch, b2);
+      if (oppGain < 0) {
+        deadlocked = true;
+        const diff = (ctx?.score ?? 0) + cGain[i] - (ctx?.oppScore ?? 0);
+        if (diff > 0) s += wDeadlock;
+        else if (diff < 0) s -= wDeadlock;
+      } else {
+        s -= wOpp * oppGain;
+      }
+    }
+
+    // Наш следующий ход оставшейся рукой.
+    if (!deadlocked && wFollow !== 0) {
+      const nextCombo = cCleared[i] ? myCombo + 1 : 0;
+      const follow = bestGainBits(b2, myShapes, sh.piece.id, nextCombo, cfg, scratch, b3);
+      if (follow > 0) s += wFollow * follow;
+    }
+
+    if (s > bestScore || (s === bestScore && i < best)) {
+      bestScore = s;
+      best = i;
+    }
+  }
+
+  const sh = myShapes[cShape[best]];
+  return { pieceId: sh.piece.id, type: sh.piece.type, cells: sh.cells, r: cR[best], c: cC[best] };
 }
 
 // ─────────────────────────────────────────────────────────────
