@@ -394,45 +394,53 @@ class _LiveHeaderState extends State<_LiveHeader>
         ? 'LIVE'
         : (widget.recording ? 'REC' : 'ДЕМО');
     final color = active ? t.bad : t.muted;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        FadeTransition(
-          opacity: active ? _pulse : const AlwaysStoppedAnimation(1),
-          child: Container(
-            width: 11,
-            height: 11,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              boxShadow: [
-                if (active)
-                  BoxShadow(color: t.bad.withValues(alpha: 0.7), blurRadius: 8),
-              ],
+    // Кадр 9:16 на низком окне бывает уже шапки — ужимаем, а не переполняем.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          FadeTransition(
+            opacity: active ? _pulse : const AlwaysStoppedAnimation(1),
+            child: Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  if (active)
+                    BoxShadow(
+                      color: t.bad.withValues(alpha: 0.7),
+                      blurRadius: 8,
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontSize: 15,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.5,
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.5,
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          '🟦 BlockDuel',
-          style: TextStyle(
-            color: t.ink,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            fontFamily: t.fontDisplay,
+          const SizedBox(width: 10),
+          Text(
+            '🟦 BlockDuel',
+            style: TextStyle(
+              color: t.ink,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              fontFamily: t.fontDisplay,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

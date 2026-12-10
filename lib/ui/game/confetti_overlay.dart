@@ -87,6 +87,8 @@ class ConfettiOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(child: GameWidget(game: game));
+    // autofocus: false — декоративный слой не должен перехватывать фокус и
+    // клавиши у экрана (Flame-виджет по умолчанию забирает и то, и другое).
+    return IgnorePointer(child: GameWidget(game: game, autofocus: false));
   }
 }

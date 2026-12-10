@@ -32,6 +32,7 @@ import '../../feedback/rating_controller.dart';
 import '../../game/game_notifier.dart';
 import '../../game/game_state.dart';
 import '../../game/match_config.dart';
+import '../../game/saved_game.dart';
 import '../../game/saved_game_store.dart';
 import '../../pilot/developer.dart';
 import '../../profile/profile_controller.dart';
@@ -362,14 +363,10 @@ class _GameScreenState extends ConsumerState<GameScreen>
       // Правила и уровень бота берём из сохранёнки: иначе партия без таймера
       // (или с другими правилами) после возврата шла бы по `defaultConfig`,
       // то есть «на время».
-      final saved = ref.read(savedGameStoreProvider).load();
-      final match = saved != null && saved.seed == widget.resumeSeed;
-      _config = MatchConfig(
+      _config = resumeMatchConfig(
         mode: mode,
         seed: widget.resumeSeed!,
-        resume: true,
-        botLevel: match ? saved.botLevel : BotLevel.medium,
-        cfg: match ? saved.ruleConfig : defaultConfig,
+        saved: ref.read(savedGameStoreProvider).load(),
       );
     } else {
       // Новая игра: seed берётся во View (ядро остаётся детерминированным).

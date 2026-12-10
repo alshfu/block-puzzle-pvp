@@ -97,7 +97,7 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Выбирает фигуру из руки текущего игрока (сбрасывает ориентацию).
   void selectPiece(String pieceId) {
-    if (state.gameOver || config.isBot(state.current)) return;
+    if (!_inputReady) return;
     state = state.copyWith(selectedPieceId: pieceId, orientIndex: 0);
   }
 
@@ -107,13 +107,13 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Поворачивает выбранную фигуру на следующую ориентацию.
   void rotateSelected() {
-    if (state.selectedPiece == null) return;
+    if (state.paused || state.selectedPiece == null) return;
     state = state.copyWith(orientIndex: state.orientIndex + 1);
   }
 
   /// Ставит выбранную фигуру с якорем в `(r, c)`, если это допустимо.
   void placeAt(int r, int c) {
-    if (state.gameOver || config.isBot(state.current)) return;
+    if (!_inputReady) return;
     final piece = state.selectedPiece;
     final cells = state.activeCells;
     if (piece == null || cells == null) return;
@@ -147,7 +147,13 @@ class GameNotifier extends Notifier<GameState> {
   // (powerSwapHand/powerHint/powerAutoPlay/powerClearRow/Col/Bomb).
 
   /// Доступны ли power-ups сейчас: ход человека и партия идёт.
-  bool get _powerReady => !state.gameOver && !config.isBot(state.current);
+  bool get _powerReady => _inputReady;
+
+  /// Можно ли сейчас принимать игровой ввод человека: партия идёт, не на
+  /// паузе и ход не бота. Пауза замораживает партию на уровне ViewModel —
+  /// независимо от того, каким путём пришла команда (тап, клавиатура, pilot).
+  bool get _inputReady =>
+      !state.gameOver && !state.paused && !config.isBot(state.current);
 
   /// Обновляет всю руку текущего игрока новыми фигурами из его мешка.
   bool powerSwapHand() {
@@ -226,7 +232,7 @@ class GameNotifier extends Notifier<GameState> {
   /// штатный путь. Аналог TS-пилота (`src/ui/pilot`), но драйвит ViewModel.
   /// Возвращает `true`, если ход сделан.
   bool pilotPlayTurn() {
-    if (state.gameOver || config.isBot(state.current)) return false;
+    if (!_inputReady) return false;
     final move = _bestMove();
     if (move == null) return false;
     final os = orientations(

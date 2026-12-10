@@ -136,7 +136,10 @@ class _BoardViewState extends State<BoardView> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(widget.theme.boardRadius),
-                  child: GameWidget(game: _game),
+                  // autofocus: false — иначе Flame забирает фокус и гасит ВСЕ
+                  // клавиши (его обработчик возвращает `handled`), и экран не
+                  // получает клавиатурное управление (1/2/3, стрелки, Enter).
+                  child: GameWidget(game: _game, autofocus: false),
                 ),
               ),
             ),

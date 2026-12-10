@@ -315,3 +315,25 @@ Board decodeBoard(String encoded) {
   }
   return board;
 }
+
+/// Конфиг матча для продолжения партии [mode]/[seed] из сохранёнки [saved].
+///
+/// Единственное место, где собирается resume-конфиг (его зовёт `GameScreen`):
+/// правила и уровень бота берутся из сохранёнки, а не из `defaultConfig` —
+/// иначе партия после возврата шла бы по другим правилам (например «на время»).
+/// Если сохранёнки нет или она от другой партии (seed не совпал) — дефолты;
+/// ViewModel в этом случае начнёт свежую партию.
+MatchConfig resumeMatchConfig({
+  required MatchMode mode,
+  required int seed,
+  required SavedGame? saved,
+}) {
+  final match = saved != null && saved.seed == seed;
+  return MatchConfig(
+    mode: mode,
+    seed: seed,
+    resume: true,
+    botLevel: match ? saved.botLevel : BotLevel.medium,
+    cfg: match ? saved.ruleConfig : defaultConfig,
+  );
+}
