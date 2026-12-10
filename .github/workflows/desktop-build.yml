@@ -40,7 +40,12 @@ concurrency:
 
 jobs:
   windows:
-    runs-on: windows-latest
+    # windows-2022 = Visual Studio 2022. На windows-latest (VS 2026, MSVC 14.52)
+    # Windows-плагины Firebase не компилируются: firebase_auth тянет
+    # <experimental/coroutine> (STL1011, удалён из нового STL) и падает на
+    # /WX. Вернуть windows-latest, когда плагины обновятся или Firebase уйдёт
+    # из десктопной сборки.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v5
 
