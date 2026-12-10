@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../../modes/match3/match3_notifier.dart';
 import '../decor/cell_fx.dart';
 import '../decor/theme_backdrop.dart';
@@ -161,7 +162,7 @@ class _Match3Header extends StatelessWidget {
       children: [
         IconButton(
           onPressed: () => context.go('/'),
-          tooltip: 'В меню',
+          tooltip: tr('В меню'),
           icon: Icon(Icons.arrow_back, color: tokens.ink),
         ),
         const SizedBox(width: 2),
@@ -180,7 +181,7 @@ class _Match3Header extends StatelessWidget {
         IconButton(
           onPressed: onNewGame,
           icon: Icon(Icons.refresh, color: tokens.muted),
-          tooltip: 'Новая партия',
+          tooltip: tr('Новая партия'),
         ),
       ],
     );
@@ -202,7 +203,7 @@ class _Match3Scoreboard extends StatelessWidget {
           Expanded(
             child: _PlayerChip(
               tokens: tokens,
-              name: 'Игрок ${i + 1}',
+              name: tr('Игрок {n}', {'n': i + 1}),
               score: state.scores[i],
               color: tokens.playerColor(i),
               active: !state.gameOver && state.current == i,
@@ -224,7 +225,10 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      'Поменяй местами две соседние фишки, чтобы собрать ряд из трёх и больше.',
+      tr(
+        'Поменяй местами две соседние фишки, чтобы собрать ряд из трёх и '
+        'больше.',
+      ),
       textAlign: TextAlign.center,
       style: TextStyle(color: tokens.muted, fontSize: 12),
     );
@@ -326,9 +330,11 @@ class _TurnBar extends StatelessWidget {
       children: [
         Text(
           state.gameOver
-              ? 'Партия завершена'
-              : 'Ход: Игрок ${state.current + 1} · осталось ходов: '
-                    '${state.turnsLeft}',
+              ? tr('Партия завершена')
+              : tr('Ход: Игрок {n} · осталось ходов: {left}', {
+                  'n': state.current + 1,
+                  'left': state.turnsLeft,
+                }),
           textAlign: TextAlign.center,
           style: TextStyle(color: tokens.muted, fontSize: 12),
         ),
@@ -445,7 +451,11 @@ class _ResultOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = winner;
-    final title = w == null ? 'Ничья!' : 'Игрок ${w + 1} победил';
+    final title = w == null
+        ? tr('Ничья!')
+        : tr('{name} победил', {
+            'name': tr('Игрок {n}', {'n': w + 1}),
+          });
     return Positioned.fill(
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
@@ -493,7 +503,7 @@ class _ResultOverlay extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Счёт ${scores[0]} : ${scores[1]}',
+                  tr('Счёт {score}', {'score': '${scores[0]} : ${scores[1]}'}),
                   style: TextStyle(color: tokens.muted, fontSize: 14),
                 ),
                 const SizedBox(height: 18),
@@ -507,7 +517,7 @@ class _ResultOverlay extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                         child: Text(
-                          'В меню',
+                          tr('В меню'),
                           style: TextStyle(color: tokens.ink),
                         ),
                       ),
@@ -520,7 +530,7 @@ class _ResultOverlay extends StatelessWidget {
                           backgroundColor: tokens.p0,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: const Text('Ещё раз'),
+                        child: Text(tr('Ещё раз')),
                       ),
                     ),
                   ],
