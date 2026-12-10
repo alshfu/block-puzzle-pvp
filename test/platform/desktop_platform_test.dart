@@ -18,6 +18,7 @@ library;
 import 'package:block_duel/online/party_host.dart';
 import 'package:block_duel/platform/build_flags.dart';
 import 'package:block_duel/platform/window_service.dart';
+import 'package:block_duel/platform/window_service_io.dart';
 import 'package:block_duel/settings/settings.dart';
 import 'package:block_duel/ui/design_tokens.dart';
 import 'package:block_duel/ui/router.dart';
@@ -100,6 +101,15 @@ void main() {
     expect(Settings.fromJson(on.toJson()).fullscreen, isTrue);
     final legacy = Settings.initial.toJson()..remove('fullscreen');
     expect(Settings.fromJson(legacy).fullscreen, isFalse);
+  });
+
+  test('размер окна: разбор сохранённого значения', () {
+    expect(parseWindowSize('1280,800'), const Size(1280, 800));
+    expect(parseWindowSize(null), isNull);
+    expect(parseWindowSize('мусор'), isNull);
+    expect(parseWindowSize('1280'), isNull);
+    expect(parseWindowSize('100,100'), isNull, reason: 'меньше минимума');
+    expect(parseWindowSize('99999,800'), isNull);
   });
 
   test('debug-сборка по умолчанию ходит на локальный сервер без TLS', () {
