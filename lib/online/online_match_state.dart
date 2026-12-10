@@ -3,7 +3,8 @@
 /// За что отвечает файл:
 ///   [OnlineMatchState] — снимок для View: серверное состояние игры + мета
 ///   соединения (подключён ли, ушёл ли соперник), локальный выбор фигуры,
-///   флаги ремача и поля последнего хода (для звука/эффектов по диффу).
+///   флаги ремача и поля последнего хода (для звука/эффектов по диффу);
+///   [OnlineMatchState.connectionLost] — соединение потеряно окончательно.
 ///   [OnlineMatchArgs] — ключ семейства провайдера (комната + свой профиль) со
 ///   значимым равенством.
 library;
@@ -29,6 +30,12 @@ class OnlineMatchState {
 
   /// Текст последней ошибки/отказа хода.
   final String? lastError;
+
+  /// Соединение потеряно окончательно: попытки reconnect исчерпаны либо сервер
+  /// отказал фатальной ошибкой (например, неверный токен). Автоматических
+  /// попыток больше не будет; причина — в [lastError]. View показывает это
+  /// вместо бесконечного «переподключения».
+  final bool connectionLost;
 
   /// Запросил ли ремач локальный игрок.
   final bool rematchYours;
@@ -77,6 +84,7 @@ class OnlineMatchState {
     this.opponentLeft = false,
     this.opponentTimeoutMs,
     this.lastError,
+    this.connectionLost = false,
     this.rematchYours = false,
     this.rematchTheirs = false,
     this.lastMoveOwner,
@@ -102,6 +110,7 @@ class OnlineMatchState {
     bool clearOpponentTimeout = false,
     String? lastError,
     bool clearError = false,
+    bool? connectionLost,
     bool? rematchYours,
     bool? rematchTheirs,
     int? lastMoveOwner,
@@ -126,6 +135,7 @@ class OnlineMatchState {
         ? null
         : (opponentTimeoutMs ?? this.opponentTimeoutMs),
     lastError: clearError ? null : (lastError ?? this.lastError),
+    connectionLost: connectionLost ?? this.connectionLost,
     rematchYours: rematchYours ?? this.rematchYours,
     rematchTheirs: rematchTheirs ?? this.rematchTheirs,
     lastMoveOwner: lastMoveOwner ?? this.lastMoveOwner,

@@ -5,6 +5,9 @@
 ///   игрока (счёт/комбо/рука), чей ход, выбранная фигура и её ориентация, флаги
 ///   конца игры. Содержит чистые query-методы ([activeCells], [canPlaceAt],
 ///   [previewCells]) — чтобы View оставался «тонким» и не считал логику сам.
+///   [MatchTally] — накопители матча по ходам игрока 0 (очистки, лучший
+///   мульти-клир и комбо, perfect, разбивка очков): живут в состоянии (а не в
+///   виджете) и пишутся в сохранёнку, поэтому переживают resume.
 ///
 /// Соответствие TS: агрегированное состояние из `useGame.ts`.
 library;
@@ -45,6 +48,95 @@ class PlayerState {
     hand: hand ?? this.hand,
     name: name ?? this.name,
   );
+}
+
+/// Накопители матча по ходам игрока 0 («ты»): питают статистику, ачивки,
+/// квесты и разбивку очков на экране результата. Ведёт их ViewModel
+/// (`GameNotifier`) на каждом ходе игрока 0; сохраняются вместе с партией.
+class MatchTally {
+  /// Сколько линий/боксов очищено за матч.
+  final int clears;
+
+  /// Максимум линий/боксов одним ходом.
+  final int maxMulti;
+
+  /// Лучшее комбо за матч.
+  final int bestCombo;
+
+  /// Был ли хоть один perfect clear.
+  final bool perfect;
+
+  /// Очки «база + placement» за матч.
+  final int basePoints;
+
+  /// Бонусные очки (комбо + мульти-клир + скорость) за матч.
+  final int bonusPoints;
+
+  /// Очки за perfect clear за матч.
+  final int perfectPoints;
+
+  /// Создаёт накопители.
+  const MatchTally({
+    this.clears = 0,
+    this.maxMulti = 0,
+    this.bestCombo = 0,
+    this.perfect = false,
+    this.basePoints = 0,
+    this.bonusPoints = 0,
+    this.perfectPoints = 0,
+  });
+
+  /// Нулевые накопители (старт партии).
+  static const MatchTally zero = MatchTally();
+
+  /// Накопители после одного хода игрока 0: [clearCount] очисток, комбо
+  /// игрока ПОСЛЕ хода [comboAfter], признак perfect и разбивка очков хода.
+  MatchTally afterMove({
+    required int clearCount,
+    required int comboAfter,
+    required bool perfectClear,
+    required int baseGain,
+    required int bonusGain,
+    required int perfectGain,
+  }) => MatchTally(
+    clears: clears + clearCount,
+    maxMulti: clearCount > maxMulti ? clearCount : maxMulti,
+    bestCombo: comboAfter > bestCombo ? comboAfter : bestCombo,
+    perfect: perfect || perfectClear,
+    basePoints: basePoints + baseGain,
+    bonusPoints: bonusPoints + bonusGain,
+    perfectPoints: perfectPoints + perfectGain,
+  );
+
+  /// JSON для сохранёнки.
+  Map<String, dynamic> toJson() => {
+    'clears': clears,
+    'maxMulti': maxMulti,
+    'bestCombo': bestCombo,
+    'perfect': perfect,
+    'base': basePoints,
+    'bonus': bonusPoints,
+    'perfectPts': perfectPoints,
+  };
+
+  /// Восстанавливает из JSON; отсутствующие/битые поля → ноль (старые
+  /// сохранёнки накопителей не содержали).
+  factory MatchTally.fromJson(Map<String, dynamic> json) {
+    int n(String key) {
+      final v = json[key];
+      return v is num ? v.toInt() : 0;
+    }
+
+    return MatchTally(
+      clears: n('clears'),
+      maxMulti: n('maxMulti'),
+      bestCombo: n('bestCombo'),
+      perfect: json['perfect'] == true,
+      basePoints: n('base'),
+      bonusPoints: n('bonus'),
+      perfectPoints: n('perfectPts'),
+    );
+  }
 }
 
 /// Неизменяемый снимок партии.
@@ -114,6 +206,9 @@ class GameState {
   /// пусто. Снимается по таймеру или следующим действием игрока.
   final List<Coord> hintCells;
 
+  /// Накопители матча по ходам игрока 0 (см. [MatchTally]).
+  final MatchTally tally;
+
   /// Создаёт снимок партии.
   const GameState({
     required this.board,
@@ -136,6 +231,7 @@ class GameState {
     this.paused = false,
     this.nextPieces = const [],
     this.hintCells = const [],
+    this.tally = MatchTally.zero,
   });
 
   /// Текущий игрок.
@@ -199,6 +295,7 @@ class GameState {
     List<PieceType>? nextPieces,
     List<Coord>? hintCells,
     bool clearHint = false,
+    MatchTally? tally,
   }) => GameState(
     board: board ?? this.board,
     players: players ?? this.players,
@@ -222,5 +319,6 @@ class GameState {
     paused: paused ?? this.paused,
     nextPieces: nextPieces ?? this.nextPieces,
     hintCells: clearHint ? const [] : (hintCells ?? this.hintCells),
+    tally: tally ?? this.tally,
   );
 }

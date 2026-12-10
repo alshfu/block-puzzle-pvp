@@ -74,6 +74,9 @@ class OnlineGameOverOverlay extends StatelessWidget {
   final VoidCallback onToggleRematch;
   final VoidCallback onMenu;
 
+  /// Текст ошибки связи (реванш недоступен) или `null`.
+  final String? connectionError;
+
   const OnlineGameOverOverlay({
     super.key,
     required this.theme,
@@ -84,6 +87,7 @@ class OnlineGameOverOverlay extends StatelessWidget {
     required this.rematchTheirs,
     required this.onToggleRematch,
     required this.onMenu,
+    this.connectionError,
   });
 
   @override
@@ -139,6 +143,16 @@ class OnlineGameOverOverlay extends StatelessWidget {
                 style: TextStyle(color: theme.muted, fontSize: 11),
               ),
               const SizedBox(height: 20),
+              if (connectionError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    connectionError!,
+                    key: const Key('online-rematch-error'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: theme.bad, fontSize: 12),
+                  ),
+                ),
               if (rematchTheirs && !rematchYours)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),

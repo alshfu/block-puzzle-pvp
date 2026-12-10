@@ -172,6 +172,19 @@ class SeasonPassController extends Notifier<SeasonPassState> {
     _persist();
     return seasonPremiumReward(tier);
   }
+
+  /// Сбрасывает пропуск (полный сброс прогресса): нулевой XP текущего сезона,
+  /// без премиума и забранных наград.
+  void reset() {
+    state = SeasonPassState(
+      seasonKey: _currentSeasonKey(),
+      xp: 0,
+      premium: false,
+      claimedFree: const {},
+      claimedPremium: const {},
+    );
+    ref.read(sharedPreferencesProvider).remove(PrefKeys.seasonPass);
+  }
 }
 
 /// Провайдер ViewModel сезонного пропуска.

@@ -51,6 +51,12 @@ class NotificationPrefsController extends Notifier<NotificationPrefs> {
     state = state.toggled(kind);
     _persist();
   }
+
+  /// Возвращает настройки уведомлений к исходным (полный сброс прогресса).
+  void reset() {
+    state = NotificationPrefs.initial;
+    ref.read(sharedPreferencesProvider).remove(PrefKeys.notifications);
+  }
 }
 
 /// Провайдер ViewModel предпочтений уведомлений.

@@ -7,6 +7,17 @@
 ///   таймауте (ТЗ §2.7.1). Никакого `BuildContext`, виджетов и `dart:ui` —
 ///   только Riverpod + ядро.
 ///
+/// Накопители матча и расчёт итогов:
+///   [GameState.tally] ведётся здесь на каждом ходе игрока 0 и пишется в
+///   сохранёнку (resume не теряет статистику матча).
+///   [GameNotifier.claimSettlement] — одноразовый «жетон» на начисление наград
+///   за завершённую партию (см. `match_settlement.dart`).
+///
+/// Конец партии:
+///   любой путь завершения (тупик после хода, отрыв, таймаут без ходов, бот
+///   без ходов, «Смена руки» без ходов) стирает сохранёнку (через `_autoSave`
+///   / `_endGame`) — «Продолжить» не может поднять уже законченную партию.
+///
 /// Таймеры:
 ///   `_botTimer`    — отложенный ход бота (читаемая пауза);
 ///   `_blitzTicker` — периодический отсчёт времени хода человека (100 мс);
@@ -63,8 +74,21 @@ class GameNotifier extends Notifier<GameState> {
   /// Таймер снятия подсветки power-up «Подсказка».
   Timer? _hintTimer;
 
+  /// Выданы ли уже итоги текущей завершённой партии (см. [claimSettlement]).
+  bool _settled = false;
+
   /// Создаёт ViewModel для конкретной партии [config].
   GameNotifier(this.config);
+
+  /// Одноразовое право на расчёт итогов партии: `true` ровно один раз после
+  /// завершения партии (и снова — после [newGame] и следующего завершения).
+  /// Пока партия идёт — `false`. Гарантирует, что награды за матч не
+  /// начислятся дважды, сколько бы раз View ни дёрнул расчёт.
+  bool claimSettlement() {
+    if (!state.gameOver || _settled) return false;
+    _settled = true;
+    return true;
+  }
 
   @override
   GameState build() {
@@ -138,6 +162,7 @@ class GameNotifier extends Notifier<GameState> {
     // сработает уже в новой партии и дёрнет лишний clearHint/rebuild.
     _hintTimer?.cancel();
     _hintTimer = null;
+    _settled = false;
     final fresh = _freshState();
     state = fresh;
     _armTimers(fresh);
@@ -159,6 +184,12 @@ class GameNotifier extends Notifier<GameState> {
       !state.gameOver && !state.paused && !config.isBot(state.current);
 
   /// Обновляет всю руку текущего игрока новыми фигурами из его мешка.
+  ///
+  /// Сразу автосохраняет: View списывает предмет из инвентаря, и без снимка
+  /// закрытие приложения вернуло бы старую руку (power-up сгорел бы впустую).
+  /// Если новой рукой сходить нельзя — это тупик, и он обрабатывается так же,
+  /// как тупик после обычного хода: партия завершается по счёту (иначе при
+  /// выключенном блице игра зависла бы без ходов).
   bool powerSwapHand() {
     if (!_powerReady) return false;
     final p = state.current;
@@ -166,13 +197,19 @@ class GameNotifier extends Notifier<GameState> {
     players[p] = players[p].copyWith(
       hand: _dealHand(_bags[p], config.cfg.handSize),
     );
-    state = state.copyWith(
+    final next = state.copyWith(
       players: players,
       clearSelection: true,
       orientIndex: 0,
       clearHint: true,
       nextPieces: _peekNext(players),
     );
+    if (!hasAnyMove(next.board, players[p].hand, config.cfg)) {
+      _endGame(next);
+      return true;
+    }
+    state = next;
+    _autoSave();
     return true;
   }
 
@@ -312,7 +349,18 @@ class GameNotifier extends Notifier<GameState> {
       lastBaseGain: gained,
       lastBonusGain: 0,
       lastPerfectGain: 0,
-      clearHint: true,
+      clearHint:
+          true, // Очки power-up идут в «базу» разбивки (как раньше считал View).
+      tally: p == 0
+          ? state.tally.afterMove(
+              clearCount: 0,
+              comboAfter: players[0].combo,
+              perfectClear: false,
+              baseGain: gained,
+              bonusGain: 0,
+              perfectGain: 0,
+            )
+          : null,
     );
     _autoSave();
     return true;
@@ -462,6 +510,7 @@ class GameNotifier extends Notifier<GameState> {
       turnRemaining: limit,
       cfg: config.cfg,
       nextPieces: _peekNext(players),
+      tally: saved.tally,
     );
   }
 
@@ -486,6 +535,7 @@ class GameNotifier extends Notifier<GameState> {
     botRngState: _botRng.state,
     forceRngState: _forceRng.state,
     rules: SavedRules.of(config.cfg),
+    tally: state.tally,
   );
 
   /// Авто-сохранение после хода: пишем снимок (или удаляем сохранёнку по
@@ -574,6 +624,17 @@ class GameNotifier extends Notifier<GameState> {
       lastBonusGain: bonusGain,
       lastPerfectGain: perfectGain,
       nextPieces: _peekNext(players),
+      // Накопители матча — только по ходам игрока 0.
+      tally: player == 0
+          ? state.tally.afterMove(
+              clearCount: clears.count,
+              comboAfter: players[0].combo,
+              perfectClear: perfect,
+              baseGain: baseGain,
+              bonusGain: bonusGain,
+              perfectGain: perfectGain,
+            )
+          : null,
     );
 
     // Досрочная победа по отрыву (только если задана в конфиге, см.
@@ -603,6 +664,15 @@ class GameNotifier extends Notifier<GameState> {
       clearWinner: winner == null,
       clearSelection: true,
     );
+  }
+
+  /// Завершает партию из состояния [s] вне обычного хода (тупик на таймауте,
+  /// у бота, после «Смены руки»): фиксирует победителя, гасит таймеры и
+  /// стирает сохранёнку — как и завершение после хода в [_applyPlacement].
+  void _endGame(GameState s) {
+    state = _finishGame(s);
+    _armTimers(state);
+    _autoSave();
   }
 
   // ── Таймеры (бот + blitz) ──────────────────────────────────────────────────
@@ -658,7 +728,7 @@ class GameNotifier extends Notifier<GameState> {
       preferredPieceId: s.selectedPieceId,
     );
     if (move == null) {
-      state = _finishGame(s);
+      _endGame(s);
       return;
     }
     _applyPlacement(move.pieceId, move.cells, move.r, move.c);
@@ -675,7 +745,7 @@ class GameNotifier extends Notifier<GameState> {
       _botRng.next,
     );
     if (move == null) {
-      state = _finishGame(state);
+      _endGame(state);
       return;
     }
     _applyPlacement(move.pieceId, move.cells, move.r, move.c);

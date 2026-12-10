@@ -28,6 +28,10 @@ abstract final class PrefKeys {
   /// JSON профиля игрока.
   static const String profile = 'bd_profile';
 
+  /// Резервная копия сырого значения профиля, которое не удалось разобрать
+  /// (пишется перед сбросом профиля, см. `ProfileController.build`).
+  static const String profileBackup = 'bd_profile_backup';
+
   /// JSON пользовательских настроек.
   static const String settings = 'bd_settings';
 

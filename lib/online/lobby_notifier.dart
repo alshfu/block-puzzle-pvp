@@ -5,6 +5,8 @@
 ///   подключается к `/parties/lobby/main`, шлёт `queue`/`cancel`, редьюсит
 ///   ответы (`queued`/`matched`/`bot_fallback`/`error`) в [LobbyState]. View
 ///   слушает состояние и навигирует на матч/бота. Без BuildContext.
+///   Обрыв/неудача соединения до результата поиска (в т.ч. когда подключиться
+///   не удалось вовсе и `queued` ещё не приходил) → [LobbyError].
 ///
 /// Соответствие TS: `src/ui/online/client.ts` (openLobby) + лоббийная часть
 /// `OnlineMenuScreen`.
@@ -77,8 +79,17 @@ class LobbyNotifier extends Notifier<LobbyState> {
     transport.status.listen((s) {
       if (s == TransportStatus.open) {
         transport.send({'type': 'queue', 'profile': me.toJson()});
-      } else if (s == TransportStatus.closed && state is LobbyQueued) {
-        state = const LobbyError('соединение потеряно');
+      } else if (s == TransportStatus.closed &&
+          identical(_transport, transport) &&
+          (state is LobbyIdle || state is LobbyQueued)) {
+        // Соединение оборвалось (или не установилось вовсе) до результата
+        // поиска. Раньше ошибка показывалась только из LobbyQueued, и
+        // неудачное подключение оставляло экран в idle без объяснений.
+        state = LobbyError(
+          state is LobbyQueued
+              ? 'соединение потеряно'
+              : 'не удалось подключиться к серверу',
+        );
       }
     });
   }

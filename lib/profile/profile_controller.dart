@@ -5,6 +5,14 @@
 ///   при изменениях; начисляет награды по итогу партии. Чистый Riverpod
 ///   `Notifier` без UI; персист — через [SharedPreferences] из репозитория.
 ///
+/// Защита от потери прогресса:
+///   разбор терпим к типам полей (см. [Profile.fromJson]); если сохранённое
+///   значение не разобрать вовсе, сырое значение копируется в
+///   [PrefKeys.profileBackup], ошибка пишется через [logSwallowed], и только
+///   затем профиль сбрасывается. Траты ([ProfileController.spendCoins]/
+///   [ProfileController.spendCrystals]) наращивают счётчики потраченного —
+///   их использует облачное слияние.
+///
 /// Соответствие TS: логика профиля/статистики из `storage/profile.ts` +
 /// начисление XP/монет из `useGame`/`App`.
 library;
@@ -15,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../online/uuid.dart';
 import '../storage/prefs.dart';
+import '../util/log.dart';
 import 'level_rewards.dart';
 import 'profile.dart';
 import 'xp_formula.dart';
@@ -35,8 +44,17 @@ class ProfileController extends Notifier<Profile> {
     var profile = Profile.initial;
     if (raw != null) {
       try {
-        profile = Profile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      } catch (_) {
+        // Не `as Map<String, dynamic>`: на части платформ jsonDecode отдаёт
+        // Map<dynamic, dynamic>-совместимую карту — приводим ключи явно.
+        profile = Profile.fromJson(
+          (jsonDecode(raw) as Map).cast<String, dynamic>(),
+        );
+      } catch (e, st) {
+        // Невосстановимо (не JSON / не объект). Прежде чем сбросить профиль,
+        // сохраняем сырое значение в резервный ключ: прогресс и онлайн-id
+        // можно будет восстановить вручную, а не потерять молча.
+        logSwallowed('profile.load', e, st);
+        prefs.setString(PrefKeys.profileBackup, raw);
         profile = Profile.initial;
       }
     }
@@ -106,14 +124,23 @@ class ProfileController extends Notifier<Profile> {
   /// Начисляет монеты (например, награда за ежедневный квест).
   void addCoins(int amount) {
     if (amount == 0) return;
-    state = state.copyWith(coins: state.coins + amount);
+    // Отрицательная сумма — это трата: учитываем её в счётчике потраченного,
+    // чтобы облачное слияние не вернуло списанное.
+    state = state.copyWith(
+      coins: state.coins + amount,
+      coinsSpent: state.coinsSpent + (amount < 0 ? -amount : 0),
+    );
     _persist();
   }
 
   /// Начисляет кристаллы (например, награда за недельный/сезонный квест).
   void addCrystals(int amount) {
     if (amount == 0) return;
-    state = state.copyWith(crystals: state.crystals + amount);
+    // Отрицательная сумма — трата (см. [addCoins]).
+    state = state.copyWith(
+      crystals: state.crystals + amount,
+      crystalsSpent: state.crystalsSpent + (amount < 0 ? -amount : 0),
+    );
     _persist();
   }
 
@@ -131,7 +158,10 @@ class ProfileController extends Notifier<Profile> {
   /// Списывает [amount] монет, если хватает. Возвращает успех.
   bool spendCoins(int amount) {
     if (state.coins < amount) return false;
-    state = state.copyWith(coins: state.coins - amount);
+    state = state.copyWith(
+      coins: state.coins - amount,
+      coinsSpent: state.coinsSpent + amount,
+    );
     _persist();
     return true;
   }
@@ -139,7 +169,10 @@ class ProfileController extends Notifier<Profile> {
   /// Списывает [amount] кристаллов, если хватает. Возвращает успех.
   bool spendCrystals(int amount) {
     if (state.crystals < amount) return false;
-    state = state.copyWith(crystals: state.crystals - amount);
+    state = state.copyWith(
+      crystals: state.crystals - amount,
+      crystalsSpent: state.crystalsSpent + amount,
+    );
     _persist();
     return true;
   }

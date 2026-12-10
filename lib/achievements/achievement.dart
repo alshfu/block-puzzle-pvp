@@ -166,6 +166,11 @@ class Stats {
   /// Дата последнего онлайн-матча `YYYY-MM-DD` (для подсчёта дней подряд).
   final String onlineLastPlayedDate;
 
+  /// Онлайн-победы по темам оформления (id темы → число побед). Для ачивок
+  /// «10 побед в теме» и «победи во всех 3 темах». В старых данных поля нет —
+  /// тогда пусто (счёт с нуля).
+  final Map<String, int> onlineWinsByTheme;
+
   /// Карта соперник→запись (для уникальных/постоянных соперников и реваншей).
   final Map<String, OnlineOpponentRecord> onlineOpponents;
 
@@ -200,6 +205,7 @@ class Stats {
     this.onlineLongestMatchTurns = 0,
     this.onlineMaxConsecutiveDays = 0,
     this.onlineLastPlayedDate = '',
+    this.onlineWinsByTheme = const {},
     this.onlineOpponents = const {},
   });
 
@@ -237,6 +243,7 @@ class Stats {
     int? onlineLongestMatchTurns,
     int? onlineMaxConsecutiveDays,
     String? onlineLastPlayedDate,
+    Map<String, int>? onlineWinsByTheme,
     Map<String, OnlineOpponentRecord>? onlineOpponents,
   }) => Stats(
     games: games ?? this.games,
@@ -276,6 +283,7 @@ class Stats {
     onlineMaxConsecutiveDays:
         onlineMaxConsecutiveDays ?? this.onlineMaxConsecutiveDays,
     onlineLastPlayedDate: onlineLastPlayedDate ?? this.onlineLastPlayedDate,
+    onlineWinsByTheme: onlineWinsByTheme ?? this.onlineWinsByTheme,
     onlineOpponents: onlineOpponents ?? this.onlineOpponents,
   );
 
@@ -310,6 +318,7 @@ class Stats {
     'onlineLongestMatchTurns': onlineLongestMatchTurns,
     'onlineMaxConsecutiveDays': onlineMaxConsecutiveDays,
     'onlineLastPlayedDate': onlineLastPlayedDate,
+    'onlineWinsByTheme': onlineWinsByTheme,
     'onlineOpponents': {
       for (final e in onlineOpponents.entries) e.key: e.value.toJson(),
     },
@@ -350,6 +359,11 @@ class Stats {
       onlineLongestMatchTurns: i('onlineLongestMatchTurns'),
       onlineMaxConsecutiveDays: i('onlineMaxConsecutiveDays'),
       onlineLastPlayedDate: json['onlineLastPlayedDate'] as String? ?? '',
+      onlineWinsByTheme: {
+        if (json['onlineWinsByTheme'] is Map)
+          for (final e in (json['onlineWinsByTheme'] as Map).entries)
+            if (e.value is num) '${e.key}': (e.value as num).toInt(),
+      },
       onlineOpponents: {
         for (final e
             in (json['onlineOpponents'] as Map<String, dynamic>? ?? const {})

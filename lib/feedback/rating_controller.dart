@@ -130,6 +130,17 @@ class RatingController extends Notifier<RatingState> {
     state = state.copyWith(snoozeUntil: state.matches + ratingSnoozeMatches);
     _persist();
   }
+
+  /// Сбрасывает счётчик матчей и статус запроса оценки (полный сброс
+  /// прогресса).
+  void reset() {
+    state = const RatingState(
+      matches: 0,
+      status: RatingStatus.none,
+      snoozeUntil: ratingMatchThreshold,
+    );
+    ref.read(sharedPreferencesProvider).remove(PrefKeys.rating);
+  }
 }
 
 /// Провайдер ViewModel запроса оценки.
