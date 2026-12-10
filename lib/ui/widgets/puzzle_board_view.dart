@@ -4,9 +4,12 @@
 ///   Рисует уровень-силуэт на `CustomPaint`: маску-цель как сглаженный силуэт
 ///   со скруглёнными ВНЕШНИМИ углами (ROADMAP § 9.2 — «не grid-of-squares»),
 ///   поставленные фигуры глянцевыми цветными блоками, «призрак» выбранной
-///   фигуры под курсором/пальцем и подсветку-подсказку. Клетки вне маски не
-///   рисуются (заблокированы). Логики игры нет — постановка делегируется через
-///   [onPlace], превью считает [PuzzleState].
+///   фигуры под курсором/пальцем либо под курсором-клавиатурой
+///   ([PuzzleBoardView.keyboardCursor]) и подсветку-подсказку. Клетки вне маски
+///   не рисуются (заблокированы); призрак обрезается границами поля — клетки,
+///   выпавшие за сетку, не рисуются. Логики игры нет — постановка делегируется
+///   через [PuzzleBoardView.onPlace], превью считает [PuzzleState].
+///   [PuzzleSilhouetteThumb] — статичная миниатюра силуэта для карточек уровней.
 ///
 /// Соответствие ROADMAP: § 9.1/§ 9.2 (UI силуэтов, скруглённые формы).
 library;
@@ -46,6 +49,11 @@ class PuzzleBoardView extends StatefulWidget {
   /// Клетки-подсказка (подсвечиваются), либо пусто.
   final List<Coord> hintCells;
 
+  /// Якорь курсора-клавиатуры (web/desktop): когда мышь не наводится, призрак
+  /// рисуется здесь, а сама клетка обводится рамкой. `null` — клавиатурой не
+  /// пользуются.
+  final ({int r, int c})? keyboardCursor;
+
   /// Создаёт поле.
   const PuzzleBoardView({
     super.key,
@@ -54,6 +62,7 @@ class PuzzleBoardView extends StatefulWidget {
     required this.onPlace,
     this.showGhost = true,
     this.hintCells = const [],
+    this.keyboardCursor,
   });
 
   @override
@@ -84,8 +93,10 @@ class _PuzzleBoardViewState extends State<PuzzleBoardView> {
     final state = widget.state;
     final w = state.def.width;
     final h = state.def.height;
-    final hover = _hover;
-    final preview = (widget.showGhost && hover != null && state.activeCells != null)
+    // Мышь имеет приоритет; иначе — курсор-клавиатура (как на доске 9×9).
+    final hover = _hover ?? widget.keyboardCursor;
+    final preview =
+        (widget.showGhost && hover != null && state.activeCells != null)
         ? state.previewCells(hover.r, hover.c)
         : const <Coord>[];
     final valid = hover != null && state.canPlaceAt(hover.r, hover.c);
@@ -118,6 +129,7 @@ class _PuzzleBoardViewState extends State<PuzzleBoardView> {
                   preview: preview,
                   previewValid: valid,
                   hintCells: widget.hintCells,
+                  keyboardCursor: _hover == null ? widget.keyboardCursor : null,
                 ),
               ),
             ),
@@ -128,13 +140,41 @@ class _PuzzleBoardViewState extends State<PuzzleBoardView> {
   }
 }
 
-/// Отрисовщик поля: силуэт-маска (скруглённый), фигуры, призрак, подсказка.
+/// Путь по множеству клеток [cells] со скруглением только ВНЕШНИХ углов (угол
+/// скруглён, если обе ортогональные соседние клетки отсутствуют) — даёт
+/// гладкий силуэт вместо «решётки квадратов».
+Path _groupPath(Set<Coord> cells, double cell, {required double radius}) {
+  final path = Path();
+  for (final coord in cells) {
+    final r = coord.r;
+    final c = coord.c;
+    final up = cells.contains(Coord(r - 1, c));
+    final down = cells.contains(Coord(r + 1, c));
+    final left = cells.contains(Coord(r, c - 1));
+    final right = cells.contains(Coord(r, c + 1));
+    final rect = Rect.fromLTWH(c * cell, r * cell, cell, cell);
+    path.addRRect(
+      RRect.fromRectAndCorners(
+        rect,
+        topLeft: (!up && !left) ? Radius.circular(radius) : Radius.zero,
+        topRight: (!up && !right) ? Radius.circular(radius) : Radius.zero,
+        bottomLeft: (!down && !left) ? Radius.circular(radius) : Radius.zero,
+        bottomRight: (!down && !right) ? Radius.circular(radius) : Radius.zero,
+      ),
+    );
+  }
+  return path;
+}
+
+/// Отрисовщик поля: силуэт-маска (скруглённый), фигуры, призрак, подсказка,
+/// рамка курсора-клавиатуры.
 class _PuzzlePainter extends CustomPainter {
   final PuzzleState state;
   final BlockDuelTheme theme;
   final List<Coord> preview;
   final bool previewValid;
   final List<Coord> hintCells;
+  final ({int r, int c})? keyboardCursor;
 
   const _PuzzlePainter({
     required this.state,
@@ -142,13 +182,17 @@ class _PuzzlePainter extends CustomPainter {
     required this.preview,
     required this.previewValid,
     required this.hintCells,
+    required this.keyboardCursor,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = state.def.width;
+    final h = state.def.height;
     final cell = size.width / w;
     final mask = state.mask;
+
+    bool inBoard(int r, int c) => r >= 0 && r < h && c >= 0 && c < w;
 
     // Силуэт-цель: сглаженный контур со скруглёнными внешними углами (§ 9.2).
     final maskPath = _groupPath(mask, cell, radius: cell * 0.32);
@@ -180,60 +224,134 @@ class _PuzzlePainter extends CustomPainter {
       }
     }
 
-    // Подсказка — пульсирующая обводка предлагаемых клеток.
+    // Подсказка — подсветка предлагаемых клеток.
     if (hintCells.isNotEmpty) {
-      final hintPaint = Paint()
-        ..color = theme.good.withValues(alpha: 0.30);
+      final hintFill = Paint()..color = theme.good.withValues(alpha: 0.30);
+      final hintEdge = Paint()
+        ..color = theme.good
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
       for (final coord in hintCells) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(cellRect(coord.r, coord.c),
-              Radius.circular(cell * 0.22)),
-          hintPaint,
+        if (!inBoard(coord.r, coord.c)) continue;
+        final rr = RRect.fromRectAndRadius(
+          cellRect(coord.r, coord.c),
+          Radius.circular(cell * 0.22),
         );
+        canvas.drawRRect(rr, hintFill);
+        canvas.drawRRect(rr, hintEdge);
       }
     }
 
-    // Призрак выбранной фигуры.
+    // Призрак выбранной фигуры. Клетки вне поля не рисуем: раньше отсекались
+    // только отрицательные координаты, и призрак вылезал за правый/нижний край.
     if (preview.isNotEmpty) {
       final ghost = Paint()
-        ..color = (previewValid ? theme.good : theme.bad).withValues(alpha: 0.5);
+        ..color = (previewValid ? theme.good : theme.bad).withValues(
+          alpha: 0.5,
+        );
       for (final coord in preview) {
-        if (coord.r < 0 || coord.c < 0) continue;
+        if (!inBoard(coord.r, coord.c)) continue;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-              cellRect(coord.r, coord.c), Radius.circular(cell * 0.22)),
+            cellRect(coord.r, coord.c),
+            Radius.circular(cell * 0.22),
+          ),
           ghost,
         );
       }
     }
-  }
 
-  /// Строит путь по множеству клеток [cells] со скруглением только ВНЕШНИХ
-  /// углов (угол скруглён, если обе ортогональные соседние клетки отсутствуют) —
-  /// даёт гладкий силуэт вместо «решётки квадратов».
-  Path _groupPath(Set<Coord> cells, double cell, {required double radius}) {
-    final path = Path();
-    for (final coord in cells) {
-      final r = coord.r;
-      final c = coord.c;
-      final up = cells.contains(Coord(r - 1, c));
-      final down = cells.contains(Coord(r + 1, c));
-      final left = cells.contains(Coord(r, c - 1));
-      final right = cells.contains(Coord(r, c + 1));
-      final rect = Rect.fromLTWH(c * cell, r * cell, cell, cell);
-      path.addRRect(
-        RRect.fromRectAndCorners(
-          rect,
-          topLeft: (!up && !left) ? Radius.circular(radius) : Radius.zero,
-          topRight: (!up && !right) ? Radius.circular(radius) : Radius.zero,
-          bottomLeft: (!down && !left) ? Radius.circular(radius) : Radius.zero,
-          bottomRight: (!down && !right) ? Radius.circular(radius) : Radius.zero,
+    // Курсор-клавиатура: рамка якорной клетки (видна и с выключенным призраком).
+    final cur = keyboardCursor;
+    if (cur != null && inBoard(cur.r, cur.c)) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(cur.c * cell, cur.r * cell, cell, cell).deflate(1),
+          Radius.circular(cell * 0.22),
         ),
+        Paint()
+          ..color = theme.ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
       );
     }
-    return path;
   }
 
   @override
   bool shouldRepaint(_PuzzlePainter old) => true;
+}
+
+/// Статичная миниатюра силуэта (для карточки уровня): вписывает маску [mask]
+/// сетки [gridWidth]×[gridHeight] в отведённый квадрат.
+class PuzzleSilhouetteThumb extends StatelessWidget {
+  /// Клетки силуэта.
+  final Set<Coord> mask;
+
+  /// Ширина сетки уровня.
+  final int gridWidth;
+
+  /// Высота сетки уровня.
+  final int gridHeight;
+
+  /// Цвет заливки.
+  final Color color;
+
+  /// Сторона миниатюры.
+  final double size;
+
+  /// Создаёт миниатюру.
+  const PuzzleSilhouetteThumb({
+    super.key,
+    required this.mask,
+    required this.gridWidth,
+    required this.gridHeight,
+    required this.color,
+    this.size = 44,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _ThumbPainter(
+        mask: mask,
+        gridWidth: gridWidth,
+        gridHeight: gridHeight,
+        color: color,
+      ),
+    );
+  }
+}
+
+class _ThumbPainter extends CustomPainter {
+  final Set<Coord> mask;
+  final int gridWidth;
+  final int gridHeight;
+  final Color color;
+
+  const _ThumbPainter({
+    required this.mask,
+    required this.gridWidth,
+    required this.gridHeight,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = (size.width / gridWidth).clamp(0.0, size.height / gridHeight);
+    canvas.save();
+    canvas.translate(
+      (size.width - cell * gridWidth) / 2,
+      (size.height - cell * gridHeight) / 2,
+    );
+    canvas.drawPath(
+      _groupPath(mask, cell, radius: cell * 0.32),
+      Paint()..color = color,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ThumbPainter old) =>
+      old.mask != mask || old.color != color;
 }

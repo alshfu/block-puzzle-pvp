@@ -9,6 +9,9 @@
 ///   размеру через засеянный RNG), а фигура «мини» 1×1 всегда подходит — поэтому
 ///   процесс гарантированно завершается точным покрытием. Сложность задаёт пул
 ///   доступных фигур. Чистый и детерминированный (seed выбирается в UI/паке).
+///   [tilePuzzleExact] — второй, «строгий» генератор: рандомизированный
+///   backtracking без fallback-мини и с лимитами на число экземпляров формы;
+///   им готовятся замощения уровней кампании (они зашиты в пак буквенным ASCII).
 ///
 /// Соответствие ROADMAP: § 9.1/§ 9.3 (генерация разрешимых уровней).
 library;
@@ -116,4 +119,82 @@ List<PuzzlePlacement> tilePuzzle(
     result.add(chosen);
   }
   return result;
+}
+
+/// Строит ТОЧНОЕ замощение маски [mask] фигурами пула [pool] БЕЗ fallback-мини:
+/// рандомизированный (по [seed]) backtracking — берём самую «зажатую» свободную
+/// клетку и пробуем накрывающие её постановки в перемешанном порядке.
+/// [maxPerShape] ограничивает число экземпляров формы (нет записи — без лимита):
+/// так рука получается разнообразной и без россыпи мелочи. Возвращает `null`,
+/// если замощения нет либо поиск превысил [nodeLimit]. Чистая и
+/// детерминированная; используется при подготовке уровней кампании (кандидаты
+/// для `puzzle_pack.dart`) и годится для будущего редактора.
+List<PuzzlePlacement>? tilePuzzleExact(
+  Set<Coord> mask,
+  List<String> pool,
+  int seed, {
+  Map<String, int> maxPerShape = const {},
+  int nodeLimit = 200000,
+}) {
+  final rng = makeRng(seed);
+  final filled = <Coord>{};
+  final used = <String, int>{};
+  final result = <PuzzlePlacement>[];
+  final order = mask.toList()..sort();
+  var nodes = 0;
+
+  int freeNeighbours(Coord cell) {
+    var n = 0;
+    for (final d in const [
+      Coord(-1, 0),
+      Coord(1, 0),
+      Coord(0, -1),
+      Coord(0, 1),
+    ]) {
+      final next = Coord(cell.r + d.r, cell.c + d.c);
+      if (mask.contains(next) && !filled.contains(next)) n++;
+    }
+    return n;
+  }
+
+  bool search() {
+    if (filled.length == mask.length) return true;
+    if (++nodes > nodeLimit) return false;
+    Coord? target;
+    var best = 5;
+    for (final cell in order) {
+      if (filled.contains(cell)) continue;
+      final n = freeNeighbours(cell);
+      if (n < best) {
+        best = n;
+        target = cell;
+        if (n == 0) break;
+      }
+    }
+    final allowed = [
+      for (final id in pool)
+        if ((used[id] ?? 0) < (maxPerShape[id] ?? 1 << 20)) id,
+    ];
+    final candidates = _placementsCovering(target!, allowed, mask, filled);
+    // Перемешивание Фишера — Йетса засеянным RNG.
+    for (int i = candidates.length - 1; i > 0; i--) {
+      final j = (rng() * (i + 1)).floor() % (i + 1);
+      final tmp = candidates[i];
+      candidates[i] = candidates[j];
+      candidates[j] = tmp;
+    }
+    for (final p in candidates) {
+      filled.addAll(p.cells);
+      used[p.shapeId] = (used[p.shapeId] ?? 0) + 1;
+      result.add(p);
+      if (search()) return true;
+      result.removeLast();
+      used[p.shapeId] = used[p.shapeId]! - 1;
+      filled.removeAll(p.cells);
+      if (nodes > nodeLimit) return false;
+    }
+    return false;
+  }
+
+  return search() ? result : null;
 }

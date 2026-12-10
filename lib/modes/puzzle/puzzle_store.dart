@@ -4,7 +4,11 @@
 ///   Хранит в SharedPreferences прохождения уровней: множество id решённых
 ///   уровней (для отметки «✓» и выдачи монет лишь за ПЕРВОЕ прохождение),
 ///   лучший счёт и лучшее время (speedrun, § 9.4) по каждому уровню. Чистый
-///   репозиторий: только чтение/запись ключей, без игровой логики.
+///   репозиторий: только чтение/запись ключей, без игровой логики. Метод
+///   [PuzzleStore.progress] отдаёт экрану готовый прогресс кампании (главы,
+///   разблокировка, звёзды) — расчёт в pure-модуле `puzzle_progress.dart`.
+///   Ключи хранилища завязаны на id уровня и не менялись с появлением глав,
+///   поэтому старые рекорды подхватываются как есть.
 ///
 /// Соответствие ROADMAP: § 9.4 (прогрессия/рекорды; онлайн-ladder — 🔒 VPS).
 library;
@@ -12,6 +16,8 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../storage/prefs.dart';
+import 'puzzle_pack.dart';
+import 'puzzle_progress.dart';
 
 /// Ключи хранилища прогресса пазлов.
 const String _solvedKey = 'bd_puzzle_solved';
@@ -42,6 +48,15 @@ class PuzzleStore {
   /// Лучшее время по уровню [id] в секундах (0 — нет рекорда).
   int bestTimeSeconds(String id) =>
       _ref.read(sharedPreferencesProvider).getInt(_bestTimeKey(id)) ?? 0;
+
+  /// Прогресс кампании по сохранённым рекордам: главы, доступность уровней,
+  /// лучшие результаты, звёзды (см. `computePuzzleProgress`).
+  PuzzleCampaignProgress progress() => computePuzzleProgress(
+    chapters: puzzleChapters,
+    solvedIds: solvedIds(),
+    bestScoreOf: bestScore,
+    bestTimeOf: bestTimeSeconds,
+  );
 
   /// Фиксирует прохождение уровня [id]: обновляет «решён», лучший счёт/время.
   /// Возвращает `true`, если это ПЕРВОЕ прохождение (для выдачи монет).
