@@ -4,7 +4,10 @@
 ///   Хранит хост PartyKit-совместимого Node-сервера и строит WS-URL вида
 ///   `ws://<host>/parties/<party>/<room>` (party ∈ lobby/room/leaderboard).
 ///   Хост задаётся при сборке через `--dart-define=PARTY_HOST=...` (аналог
-///   `VITE_PARTY_HOST` в TS); дефолт — локальный dev-сервер.
+///   `VITE_PARTY_HOST` в TS). Без флага: release-сборка идёт на прод-сервер
+///   [prodPartyHost] по TLS, debug/profile — на локальный dev-сервер. Раньше
+///   дефолт всегда был localhost, и релизная сборка, собранная без флага,
+///   молча оставалась без онлайна.
 ///
 /// Соответствие TS: `src/ui/online/client.ts` (PARTY_HOST + URL-сборка).
 library;
@@ -13,12 +16,26 @@ library;
 /// Должен быть `const` — иначе `String.fromEnvironment` не подставит значение.
 const String partyHost = String.fromEnvironment(
   'PARTY_HOST',
-  defaultValue: 'localhost:1999',
+  defaultValue: _releaseBuild ? prodPartyHost : devPartyHost,
 );
 
-/// Использовать ли TLS (`wss`). Включается `--dart-define=PARTY_TLS=true` для
-/// проды за HTTPS; по умолчанию `ws` для локального dev.
-const bool partyTls = bool.fromEnvironment('PARTY_TLS', defaultValue: false);
+/// Прод-сервер матчей (дефолт release-сборок).
+const String prodPartyHost = 'pvp.alshfu.com';
+
+/// Локальный dev-сервер (дефолт debug/profile-сборок).
+const String devPartyHost = 'localhost:1999';
+
+/// Release-сборка (то же условие, что `kReleaseMode`; здесь без импорта
+/// Flutter, чтобы значение было `const`).
+const bool _releaseBuild = bool.fromEnvironment('dart.vm.product');
+
+/// Использовать ли TLS (`wss`). Задаётся `--dart-define=PARTY_TLS=true`.
+/// Без флага TLS включён только вместе с прод-дефолтом хоста: если хост задан
+/// явно, а TLS нет — остаётся `ws` (как раньше).
+const bool partyTls = bool.fromEnvironment(
+  'PARTY_TLS',
+  defaultValue: _releaseBuild && !bool.hasEnvironment('PARTY_HOST'),
+);
 
 /// Суффиксы хостов, которые разрешено подставлять через `?pvp=` в адресе
 /// страницы. Белый список нужен, чтобы чужая ссылка не увела клиента на

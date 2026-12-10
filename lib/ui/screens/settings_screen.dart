@@ -20,6 +20,8 @@ import '../../game/saved_game_store.dart';
 import '../../notifications/notification_prefs.dart';
 import '../../notifications/notification_prefs_controller.dart';
 import '../../online/uuid.dart';
+import '../../platform/build_flags.dart';
+import '../../platform/window_service.dart';
 import '../../profile/profile.dart';
 import '../../profile/profile_controller.dart';
 import '../../settings/settings.dart';
@@ -124,19 +126,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         value: s.musicVolume,
         onChanged: (v) => update(s.copyWith(musicVolume: v)),
       ),
-    const SizedBox(height: 20),
-    _SectionLabel(text: 'Вибрация', theme: theme),
-    const SizedBox(height: 8),
-    _SegmentRow<VibrationMode>(
-      theme: theme,
-      value: s.vibration,
-      options: const {
-        VibrationMode.off: 'Выкл',
-        VibrationMode.light: 'Лёгкая',
-        VibrationMode.strong: 'Сильная',
-      },
-      onChanged: (v) => update(s.copyWith(vibration: v)),
-    ),
+    // Вибрации на десктопе нет — раздел скрыт.
+    if (supportsHaptics) ...[
+      const SizedBox(height: 20),
+      _SectionLabel(text: 'Вибрация', theme: theme),
+      const SizedBox(height: 8),
+      _SegmentRow<VibrationMode>(
+        theme: theme,
+        value: s.vibration,
+        options: const {
+          VibrationMode.off: 'Выкл',
+          VibrationMode.light: 'Лёгкая',
+          VibrationMode.strong: 'Сильная',
+        },
+        onChanged: (v) => update(s.copyWith(vibration: v)),
+      ),
+    ],
   ];
 
   /// Категория «Вид» — тема и анимации.
@@ -150,6 +155,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     const ThemeSwitch(),
     const SizedBox(height: 10),
     _themeBuilderTile(theme),
+    // Окно — только на десктопе (на web/мобильных сервис-заглушка).
+    if (ref.watch(windowServiceProvider).supported) ...[
+      const SizedBox(height: 20),
+      _SectionLabel(text: 'Окно', theme: theme),
+      const SizedBox(height: 4),
+      _ToggleRow(
+        theme: theme,
+        label: 'Полный экран (F11, Alt+Enter)',
+        value: s.fullscreen,
+        onChanged: (v) => update(s.copyWith(fullscreen: v)),
+      ),
+    ],
     const SizedBox(height: 20),
     _SectionLabel(text: 'Анимации и эффекты', theme: theme),
     const SizedBox(height: 4),
@@ -361,12 +378,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// Категория «Аккаунт» — вход, уведомления, данные, о приложении.
   List<Widget> _accountSection(BlockDuelTheme theme) => [
-    _SectionLabel(text: 'Аккаунт', theme: theme),
-    const SizedBox(height: 8),
-    _AccountSection(theme: theme),
-    const SizedBox(height: 24),
-    ..._notificationsSection(theme),
-    const SizedBox(height: 24),
+    // В Steam личность игрока — Steam-аккаунт; вход через Google скрыт.
+    if (showsCloudAccount) ...[
+      _SectionLabel(text: 'Аккаунт', theme: theme),
+      const SizedBox(height: 8),
+      _AccountSection(theme: theme),
+      const SizedBox(height: 24),
+    ],
+    // Push-уведомлений на десктопе нет.
+    if (supportsPushSettings) ...[
+      ..._notificationsSection(theme),
+      const SizedBox(height: 24),
+    ],
     _SectionLabel(text: 'Данные', theme: theme),
     const SizedBox(height: 8),
     if (!_confirmReset)

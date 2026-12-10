@@ -40,6 +40,10 @@ class Settings {
   /// Подсвечивать цель постановки (призрак фигуры).
   final bool ghostEnabled;
 
+  /// Полноэкранный режим (только десктоп; на остальных платформах не
+  /// используется).
+  final bool fullscreen;
+
   /// Использовать бонусный «зеркальный набор» фигур (ROADMAP § 8.5). Действует
   /// только если набор разблокирован (100-й уровень); применяется в режимах
   /// платформы (например, поле 10×20).
@@ -84,6 +88,7 @@ class Settings {
     this.confettiEnabled = true,
     this.mascotsEnabled = true,
     this.ghostEnabled = true,
+    this.fullscreen = false,
     this.mirrorPiecesEnabled = false,
     this.accessibilityNeutralSkins = false,
     this.vibration = VibrationMode.light,
@@ -128,6 +133,7 @@ class Settings {
     bool? confettiEnabled,
     bool? mascotsEnabled,
     bool? ghostEnabled,
+    bool? fullscreen,
     bool? mirrorPiecesEnabled,
     bool? accessibilityNeutralSkins,
     VibrationMode? vibration,
@@ -147,6 +153,7 @@ class Settings {
     confettiEnabled: confettiEnabled ?? this.confettiEnabled,
     mascotsEnabled: mascotsEnabled ?? this.mascotsEnabled,
     ghostEnabled: ghostEnabled ?? this.ghostEnabled,
+    fullscreen: fullscreen ?? this.fullscreen,
     mirrorPiecesEnabled: mirrorPiecesEnabled ?? this.mirrorPiecesEnabled,
     accessibilityNeutralSkins:
         accessibilityNeutralSkins ?? this.accessibilityNeutralSkins,
@@ -170,6 +177,7 @@ class Settings {
     'confettiEnabled': confettiEnabled,
     'mascotsEnabled': mascotsEnabled,
     'ghostEnabled': ghostEnabled,
+    'fullscreen': fullscreen,
     'mirrorPiecesEnabled': mirrorPiecesEnabled,
     'accessibilityNeutralSkins': accessibilityNeutralSkins,
     'vibration': vibration.name,
@@ -194,9 +202,11 @@ class Settings {
       confettiEnabled: json['confettiEnabled'] as bool? ?? d.confettiEnabled,
       mascotsEnabled: json['mascotsEnabled'] as bool? ?? d.mascotsEnabled,
       ghostEnabled: json['ghostEnabled'] as bool? ?? d.ghostEnabled,
+      fullscreen: json['fullscreen'] as bool? ?? d.fullscreen,
       mirrorPiecesEnabled:
           json['mirrorPiecesEnabled'] as bool? ?? d.mirrorPiecesEnabled,
-      accessibilityNeutralSkins: json['accessibilityNeutralSkins'] as bool? ??
+      accessibilityNeutralSkins:
+          json['accessibilityNeutralSkins'] as bool? ??
           d.accessibilityNeutralSkins,
       vibration:
           VibrationMode.values

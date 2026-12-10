@@ -44,6 +44,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # На текущем образе windows-latest нет unzip, а flutter-action
+      # распаковывает SDK именно им (setup.sh: "unzip: command not found").
+      - name: Install unzip
+        run: choco install unzip -y --no-progress
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

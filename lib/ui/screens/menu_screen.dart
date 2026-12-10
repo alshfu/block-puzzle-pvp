@@ -23,6 +23,8 @@ import '../../feedback/review_service.dart';
 import '../../game/saved_game.dart';
 import '../../game/saved_game_store.dart';
 import '../../pilot/developer.dart';
+import '../../platform/build_flags.dart';
+import '../../platform/window_service.dart';
 import '../../profile/profile_controller.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
@@ -77,6 +79,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   /// сессию, после первого кадра меню.
   void _maybePromptRating() {
     if (_ratingChecked) return;
+    // На десктопе стора нет (в Steam отзывы — на странице магазина).
+    if (!supportsStoreRating) return;
     if (!ref.read(ratingControllerProvider).shouldPrompt) return;
     _ratingChecked = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -267,6 +271,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                 onStart: _start,
                               ),
                               const SizedBox(height: 16),
+                              const _QuitButton(),
                               GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: _onVersionTap,
@@ -387,6 +392,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                           ],
                         ),
                       ),
+                      const _QuitButton(),
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: _onVersionTap,
@@ -573,14 +579,16 @@ class _Actions extends StatelessWidget {
         for (final (title, modes) in groups) ...[
           _SectionLabel(tokens: tokens, text: title),
           for (final (mode, name, sub) in modes)
-            _ModeButton(
-              tokens: tokens,
-              icon: modeIcon(mode.name),
-              title: name,
-              sub: sub,
-              primary: mode == GameMode.bot,
-              onTap: () => onStart(mode),
-            ),
+            // «Авто-шоу» — инструмент эфира, в Steam-сборке скрыт.
+            if (mode != GameMode.showcase || showsShowcaseMode)
+              _ModeButton(
+                tokens: tokens,
+                icon: modeIcon(mode.name),
+                title: name,
+                sub: sub,
+                primary: mode == GameMode.bot,
+                onTap: () => onStart(mode),
+              ),
         ],
         if (showBack)
           TextButton.icon(
@@ -962,6 +970,30 @@ class _SectionLabel extends StatelessWidget {
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Кнопка «Выйти из игры». Видна только на десктопе: в браузере и на
+/// мобильных приложение закрывает сама система.
+class _QuitButton extends ConsumerWidget {
+  const _QuitButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final window = ref.watch(windowServiceProvider);
+    if (!window.supported) return const SizedBox.shrink();
+    final tokens = Theme.of(context).extension<BlockDuelTheme>()!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextButton.icon(
+        onPressed: window.quit,
+        icon: Icon(Icons.power_settings_new, size: 16, color: tokens.muted),
+        label: Text(
+          'Выйти из игры',
+          style: TextStyle(color: tokens.muted, fontSize: 13),
         ),
       ),
     );

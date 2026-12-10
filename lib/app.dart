@@ -10,10 +10,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'audio/music_service.dart';
 import 'auth/sync_controller.dart';
+import 'platform/window_service.dart';
 import 'settings/settings_controller.dart';
 import 'ui/design_tokens.dart';
 import 'ui/router.dart';
@@ -43,11 +45,69 @@ class BlockDuelApp extends ConsumerWidget {
         .update(enabled: musicOn, theme: themeId, volume: musicVolume);
     // Поднимаем синхронизацию прогресса (no-op без Firebase/входа).
     ref.watch(syncControllerProvider);
+    // Десктоп: окно следует за настройкой «Полный экран» (идемпотентно; на
+    // web/мобильных сервис — заглушка).
+    final fullscreen = ref.watch(
+      settingsControllerProvider.select((s) => s.fullscreen),
+    );
+    final window = ref.read(windowServiceProvider);
+    window.setFullscreen(fullscreen);
     return MaterialApp.router(
       title: 'BlockDuel 9×9',
       debugShowCheckedModeBanner: false,
       theme: buildThemeData(tokens),
       routerConfig: appRouter,
+      builder: (context, child) => window.supported
+          ? _FullscreenHotkeys(child: child ?? const SizedBox.shrink())
+          : child ?? const SizedBox.shrink(),
     );
   }
+}
+
+/// Глобальные клавиши полного экрана на десктопе: F11 и Alt+Enter.
+///
+/// Слушает клавиатуру через `HardwareKeyboard`, а не через фокус: сочетание
+/// должно работать на любом экране, в том числе когда фокус в игровом поле.
+/// Само состояние хранит ViewModel настроек — здесь только переключение.
+class _FullscreenHotkeys extends ConsumerStatefulWidget {
+  /// Поддерево приложения.
+  final Widget child;
+
+  const _FullscreenHotkeys({required this.child});
+
+  @override
+  ConsumerState<_FullscreenHotkeys> createState() => _FullscreenHotkeysState();
+}
+
+class _FullscreenHotkeysState extends ConsumerState<_FullscreenHotkeys> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  /// Обрабатывает F11 / Alt+Enter; остальные клавиши пропускает дальше.
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final key = event.logicalKey;
+    final altEnter =
+        HardwareKeyboard.instance.isAltPressed &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter);
+    if (key != LogicalKeyboardKey.f11 && !altEnter) return false;
+    final settings = ref.read(settingsControllerProvider);
+    ref
+        .read(settingsControllerProvider.notifier)
+        .replace(settings.copyWith(fullscreen: !settings.fullscreen));
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

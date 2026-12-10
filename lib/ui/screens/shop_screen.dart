@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../platform/build_flags.dart';
 import '../../profile/profile_controller.dart';
 import '../../shop/crystal_packs.dart';
 import '../../shop/inventory_controller.dart';
@@ -88,14 +89,17 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
               active: _tab == 1,
               onTap: () => setState(() => _tab = 1),
             ),
-            const SizedBox(width: 8),
-            _Tab(
-              theme: t,
-              icon: Icons.diamond_outlined,
-              label: 'Кристаллы',
-              active: _tab == 2,
-              onTap: () => setState(() => _tab = 2),
-            ),
+            // Пакеты за деньги: в Steam оплата идёт только через Steam.
+            if (showsRealMoneyPacks) ...[
+              const SizedBox(width: 8),
+              _Tab(
+                theme: t,
+                icon: Icons.diamond_outlined,
+                label: 'Кристаллы',
+                active: _tab == 2,
+                onTap: () => setState(() => _tab = 2),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 12),

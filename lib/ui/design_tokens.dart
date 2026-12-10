@@ -394,6 +394,19 @@ const List<ThemeId> themeOrder = [
   ThemeId.night,
 ];
 
+/// Запасные шрифты с кириллицей под основной шрифт темы.
+///
+/// Bricolage Grotesque, Fredoka, Baloo 2, DM Mono и Share Tech Mono не
+/// содержат кириллицы: без запасного шрифта русский текст рисуется системным
+/// шрифтом и выглядит по-разному на Windows, Linux, macOS и Steam Deck.
+/// Запасной шрифт бандлится в приложении, поэтому текст одинаков везде.
+/// Латиница по-прежнему рисуется основным шрифтом темы.
+List<String> cyrillicFallbackFor(String fontDisplay) => switch (fontDisplay) {
+  'Fredoka' => const ['Nunito'],
+  'Oswald' => const ['Oswald', 'Onest'],
+  _ => const ['Onest'],
+};
+
 /// Собирает `ThemeData` для заданной темы: кладёт [tokens] как расширение и
 /// настраивает базовые цвета Material под палитру темы.
 ThemeData buildThemeData(BlockDuelTheme tokens) {
@@ -407,6 +420,7 @@ ThemeData buildThemeData(BlockDuelTheme tokens) {
     colorScheme: scheme,
     scaffoldBackgroundColor: tokens.bg,
     fontFamily: tokens.fontDisplay,
+    fontFamilyFallback: cyrillicFallbackFor(tokens.fontDisplay),
     extensions: [tokens],
     // Единый «продуктовый» baseline для Material-компонентов: диалоги,
     // снэкбары, кнопки и подсказки берут радиусы/цвета из токенов темы, а не

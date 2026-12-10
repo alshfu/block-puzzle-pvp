@@ -20,6 +20,7 @@ import 'package:block_duel/game/game_state.dart';
 import 'package:block_duel/game/match_config.dart';
 import 'package:block_duel/game/saved_game.dart';
 import 'package:block_duel/online/transport_provider.dart';
+import 'package:block_duel/platform/window_service.dart';
 import 'package:block_duel/storage/prefs.dart';
 import 'package:block_duel/ui/router.dart';
 import 'package:flutter/material.dart';
@@ -53,6 +54,9 @@ const Map<String, String> _fontFiles = {
   'Baloo2': 'Baloo2.ttf',
   'Oswald': 'Oswald.ttf',
   'ShareTechMono': 'ShareTechMono-Regular.ttf',
+  // Запасные шрифты с кириллицей (см. cyrillicFallbackFor).
+  'Onest': 'Onest.ttf',
+  'Nunito': 'Nunito.ttf',
 };
 
 bool _fontsLoaded = false;
@@ -93,12 +97,14 @@ Future<List<String>> collectRenderErrors(Future<void> Function() body) async {
 /// Запускает всё приложение на маршруте [route] с окном [size].
 /// Сеть подменена [FakeTransport] — онлайн-экраны не ходят наружу; созданные
 /// транспорты складываются в [transports], чтобы тест играл роль сервера.
+/// [window] подменяет сервис окна (по умолчанию — заглушка, как на телефоне).
 Future<void> pumpApp(
   WidgetTester tester, {
   required String route,
   Size size = const Size(450, 950),
   Map<String, Object> prefsValues = const {},
   List<FakeTransport>? transports,
+  WindowService? window,
 }) async {
   await loadAppFonts();
   tester.view.physicalSize = size;
@@ -121,6 +127,8 @@ Future<void> pumpApp(
           transports?.add(fake);
           return fake;
         }),
+        // Десктопные сценарии: поддельное управляемое окно.
+        if (window != null) windowServiceProvider.overrideWithValue(window),
       ],
       child: const BlockDuelApp(),
     ),

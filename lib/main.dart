@@ -18,6 +18,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'firebase_options.dart';
 import 'online/party_host.dart';
+import 'platform/window_service.dart';
+import 'platform/window_service_stub.dart'
+    if (dart.library.io) 'platform/window_service_io.dart';
 import 'storage/prefs.dart';
 import 'storage/ts_import.dart';
 import 'util/log.dart';
@@ -30,6 +33,9 @@ Future<void> main() async {
   // Ссылка эфира может указать сервер матчей (`?pvp=host`, см. party_host).
   applyPartyHostOverride(Uri.base);
   final prefs = await SharedPreferences.getInstance();
+  // Десктоп: минимальный размер и заголовок окна (на web/мобильных — no-op).
+  final window = createWindowService();
+  await window.init();
   // Cut-over: один раз переносим локальный прогресс старой TS-версии (web-only;
   // на других платформах no-op). До build() ViewModel — чтобы они прочитали.
   await importLegacyTsData(prefs);
@@ -43,7 +49,10 @@ Future<void> main() async {
   }
   runApp(
     ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        windowServiceProvider.overrideWithValue(window),
+      ],
       child: const BlockDuelApp(),
     ),
   );

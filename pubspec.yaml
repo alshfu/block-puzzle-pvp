@@ -73,6 +73,7 @@ dependencies:
   firebase_auth: ^6.5.2
   cloud_firestore: ^6.5.0
   google_sign_in: ^7.2.0
+  window_manager: ^0.5.1
 
 dev_dependencies:
   flutter_test:
@@ -160,3 +161,11 @@ flutter:
     - family: ShareTechMono
       fonts:
         - asset: assets/fonts/ShareTechMono-Regular.ttf
+    # Запасные шрифты с кириллицей (variable, OFL): основной шрифт темы рисует
+    # латиницу, эти — русский текст. См. cyrillicFallbackFor в design_tokens.
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/Onest.ttf
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito.ttf
