@@ -112,7 +112,14 @@ function joinRoom(roomId: string, token: string): void {
         return;
       }
       const player = state.players[you];
-      const move = chooseBotMove(state.board, player.hand, LEVEL, state.cfg, rng);
+      const opp = state.players[1 - you];
+      const move = chooseBotMove(state.board, player.hand, LEVEL, state.cfg, rng, undefined, {
+        combo: player.combo,
+        score: player.score,
+        oppHand: opp.hand,
+        oppCombo: opp.combo,
+        oppScore: opp.score,
+      });
       if (!move) {
         log("ходов нет (ядро вернуло null) — жду forcePlace/конца от сервера");
         return;

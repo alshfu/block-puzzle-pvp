@@ -662,6 +662,14 @@ export function useGame({ session, savedGame, onMatchOver, onPerfect, onComboMil
         lvl,
         sess.cfg,
         botRngRef.current!,
+        undefined,
+        {
+          combo: s.players[s.current].combo,
+          score: s.players[s.current].score,
+          oppHand: s.players[1 - s.current].hand,
+          oppCombo: s.players[1 - s.current].combo,
+          oppScore: s.players[1 - s.current].score,
+        },
       );
       if (!move) {
         finalizeMove([]);
@@ -882,7 +890,13 @@ export function useGame({ session, savedGame, onMatchOver, onPerfect, onComboMil
   const findBestMove = useCallback((): CandidateMove | null => {
     const s = stateRef.current;
     const sess = sessionRef.current;
-    return chooseBotMove(s.board, s.players[0].hand, "hard", sess.cfg, botRngRef.current!);
+    return chooseBotMove(s.board, s.players[0].hand, "hard", sess.cfg, botRngRef.current!, undefined, {
+      combo: s.players[0].combo,
+      score: s.players[0].score,
+      oppHand: s.players[1].hand,
+      oppCombo: s.players[1].combo,
+      oppScore: s.players[1].score,
+    });
   }, []);
 
   /** Подсветка лучшего хода (через ghost): селектим фигуру и hover на её позицию. Возвращаем cells для UI. */

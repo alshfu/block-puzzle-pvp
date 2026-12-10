@@ -263,7 +263,23 @@ class GameNotifier extends Notifier<GameState> {
     BotLevel.hard,
     config.cfg,
     _botRng.next,
+    context: _botContext(),
   );
+
+  /// Открытая информация партии для бота уровня Hard: комбо и счёт ходящего,
+  /// рука/комбо/счёт соперника. В соло-режиме соперника нет — его рука пуста.
+  BotContext _botContext() {
+    final me = state.currentPlayer;
+    if (config.isSolo) return BotContext(combo: me.combo, score: me.score);
+    final opp = state.players[1 - state.current];
+    return BotContext(
+      combo: me.combo,
+      score: me.score,
+      oppHand: opp.hand,
+      oppCombo: opp.combo,
+      oppScore: opp.score,
+    );
+  }
 
   /// Индекс ориентации в [os], совпадающей с [cells] (или 0).
   int _orientIndexOf(List<List<Coord>> os, List<Coord> cells) {
@@ -673,6 +689,7 @@ class GameNotifier extends Notifier<GameState> {
       config.botLevel,
       config.cfg,
       _botRng.next,
+      context: _botContext(),
     );
     if (move == null) {
       state = _finishGame(state);
