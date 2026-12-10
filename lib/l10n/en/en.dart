@@ -10,7 +10,11 @@
 /// `{имя}` в ключе и значении должны совпадать.
 library;
 
+import 'achievements.dart';
 import 'common.dart';
+import 'quests_daily.dart';
+import 'shop.dart';
+import 'tutorial_progression.dart';
 
 /// Полный английский словарь. Одинаковый ключ в двух частях — ошибка
 /// (ловит тест `test/l10n/dictionary_test.dart`).
@@ -19,4 +23,10 @@ final Map<String, String> enTranslations = {
 };
 
 /// Части словаря по областям (для теста на дубли ключей).
-const List<Map<String, String>> enParts = [enCommon];
+const List<Map<String, String>> enParts = [
+  enCommon,
+  enAchievements,
+  enQuestsDaily,
+  enShop,
+  enTutorialProgression,
+];

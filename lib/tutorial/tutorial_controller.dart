@@ -12,6 +12,7 @@ import 'package:block_duel/core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/game_state.dart';
+import '../l10n/tr.dart';
 import '../profile/profile_controller.dart';
 import '../storage/prefs.dart';
 import 'tutorial_steps.dart';
@@ -72,14 +73,14 @@ class TutorialController extends Notifier<TutorialState> {
       game: _gameFor(step.buildBoard(), step.buildHand()),
       comboInStep: 0,
       doneStep: false,
-      statusMsg: step.hint,
+      statusMsg: tr(step.hint),
     );
   }
 
   /// Облегчённое [GameState] с одним игроком (для BoardView/HandView).
   GameState _gameFor(Board board, List<PieceInstance> hand) => GameState(
     board: board,
-    players: [PlayerState(score: 0, combo: 0, hand: hand, name: 'Ты')],
+    players: [PlayerState(score: 0, combo: 0, hand: hand, name: tr('Ты'))],
     current: 0,
     round: 0,
     gameOver: false,
@@ -117,7 +118,7 @@ class TutorialController extends Notifier<TutorialState> {
     final pieceId = g.selectedPieceId;
     if (cells == null || pieceId == null) return;
     if (!canPlace(g.board, cells, r, c)) {
-      state = state.copyWith(statusMsg: 'Сюда не помещается');
+      state = state.copyWith(statusMsg: tr('Сюда не помещается'));
       return;
     }
     final board = cloneBoard(g.board);
@@ -147,21 +148,21 @@ class TutorialController extends Notifier<TutorialState> {
         game: newGame,
         comboInStep: combo,
         doneStep: true,
-        statusMsg: 'Готово! Жми «Дальше».',
+        statusMsg: tr('Готово! Жми «Дальше».'),
       );
     } else if (!hasAnyMove(board, newHand, defaultConfig)) {
       state = state.copyWith(
         game: newGame,
         comboInStep: combo,
-        statusMsg: 'Не вышло. Жми «Заново», чтобы попробовать снова.',
+        statusMsg: tr('Не вышло. Жми «Заново», чтобы попробовать снова.'),
       );
     } else {
       state = state.copyWith(
         game: newGame,
         comboInStep: combo,
         statusMsg: cl.count > 0
-            ? 'Очистка! Продолжай (${step.hint}).'
-            : step.hint,
+            ? tr('Очистка! Продолжай ({hint}).', {'hint': tr(step.hint)})
+            : tr(step.hint),
       );
     }
   }

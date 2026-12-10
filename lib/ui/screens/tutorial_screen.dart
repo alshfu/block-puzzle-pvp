@@ -14,6 +14,7 @@ import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/tr.dart';
 import '../../shop/skins.dart';
 import '../../shop/skins_controller.dart';
 import '../../tutorial/tutorial_controller.dart';
@@ -64,7 +65,10 @@ class TutorialScreen extends ConsumerWidget {
                         _BackButton(theme: theme, onTap: () => context.go('/')),
                         const SizedBox(width: 10),
                         Text(
-                          'Обучение · ${st.stepIdx + 1} / ${tutorialSteps.length}',
+                          tr('Обучение · {step} / {total}', {
+                            'step': st.stepIdx + 1,
+                            'total': tutorialSteps.length,
+                          }),
                           style: TextStyle(
                             color: theme.muted,
                             fontSize: 13,
@@ -102,7 +106,7 @@ class TutorialScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            step.title,
+                            tr(step.title),
                             style: TextStyle(
                               color: theme.ink,
                               fontSize: 16,
@@ -112,7 +116,7 @@ class TutorialScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            step.description,
+                            tr(step.description),
                             style: TextStyle(
                               color: theme.muted,
                               fontSize: 13,
@@ -168,8 +172,10 @@ class TutorialScreen extends ConsumerWidget {
                         theme: theme,
                         icon: last ? Icons.flag : Icons.arrow_forward,
                         label: last
-                            ? 'Завершить · +$tutorialRewardCoins монет'
-                            : 'Дальше',
+                            ? tr('Завершить · +{coins} монет', {
+                                'coins': tutorialRewardCoins,
+                              })
+                            : tr('Дальше'),
                         onTap: () {
                           if (vm.next()) context.go('/');
                         },
@@ -184,7 +190,7 @@ class TutorialScreen extends ConsumerWidget {
                             color: theme.muted,
                           ),
                           label: Text(
-                            'Заново',
+                            tr('Заново'),
                             style: TextStyle(color: theme.muted),
                           ),
                         ),
@@ -208,7 +214,7 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: 'В меню',
+    message: tr('В меню'),
     child: Material(
       color: theme.panel,
       borderRadius: BorderRadius.circular(theme.btnRadius),

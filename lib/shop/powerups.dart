@@ -46,7 +46,7 @@ const List<PowerupDef> powerupDefs = [
     description: 'Подсветит лучший ход на 3 секунды',
     icon: '💡',
     price: 1,
-    hint: 'тапни и посмотри подсветку',
+    hint: 'нажми и посмотри подсветку',
   ),
   PowerupDef(
     id: 'swap_hand',
@@ -62,7 +62,7 @@ const List<PowerupDef> powerupDefs = [
     description: 'Очищает выбранную строку. Очки идут тебе.',
     icon: '↔️',
     price: 3,
-    hint: 'тапни по клетке — строка чистится',
+    hint: 'выбери клетку — строка чистится',
   ),
   PowerupDef(
     id: 'stick_col',
@@ -70,7 +70,7 @@ const List<PowerupDef> powerupDefs = [
     description: 'Очищает выбранный столбец. Очки идут тебе.',
     icon: '↕️',
     price: 3,
-    hint: 'тапни по клетке — столбец чистится',
+    hint: 'выбери клетку — столбец чистится',
   ),
   PowerupDef(
     id: 'bomb_3x3',
@@ -78,7 +78,7 @@ const List<PowerupDef> powerupDefs = [
     description: 'Очищает квадрат 3×3 вокруг выбранной клетки',
     icon: '💣',
     price: 4,
-    hint: 'тапни по центру взрыва — бах',
+    hint: 'выбери центр взрыва — бах',
   ),
   PowerupDef(
     id: 'auto_play',

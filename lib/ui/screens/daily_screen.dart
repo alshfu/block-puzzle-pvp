@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../daily/daily.dart';
 import '../../daily/daily_controller.dart';
+import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import '../widgets/game_glyph.dart';
 import '../widgets/reward_label.dart';
@@ -35,7 +36,7 @@ class DailyScreen extends ConsumerWidget {
     WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.refreshDay());
 
     return ScreenScaffold(
-      title: 'Ежедневные квесты',
+      title: tr('Ежедневные квесты'),
       theme: theme,
       onBack: () => context.go('/'),
       children: [
@@ -44,7 +45,7 @@ class DailyScreen extends ConsumerWidget {
             Icon(Icons.schedule, size: 14, color: theme.muted),
             const SizedBox(width: 6),
             Text(
-              'Обновляются каждый день в 00:00',
+              tr('Обновляются каждый день в 00:00'),
               style: TextStyle(color: theme.muted, fontSize: 12),
             ),
             const Spacer(),
@@ -128,7 +129,7 @@ class _QuestTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      quest.title,
+                      tr(quest.title),
                       style: TextStyle(
                         color: theme.ink,
                         fontSize: 14,
@@ -209,7 +210,7 @@ class _ClaimButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (claimed) {
       return Tooltip(
-        message: 'Награда получена',
+        message: tr('Награда получена'),
         child: Icon(Icons.check_circle, color: theme.good, size: 24),
       );
     }
@@ -224,7 +225,7 @@ class _ClaimButton extends StatelessWidget {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Text(
-            'Забрать',
+            tr('Забрать'),
             style: TextStyle(
               color: done
                   ? (theme.kind == Brightness.dark
