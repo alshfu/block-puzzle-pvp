@@ -76,6 +76,8 @@ dependencies:
   window_manager: ^0.5.1
   flutter_localizations:
     sdk: flutter
+  steamworks: ^0.4.10
+  ffi: ^2.2.0
 
 dev_dependencies:
   flutter_test:

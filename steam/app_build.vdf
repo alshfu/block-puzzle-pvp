@@ -1,0 +1,11 @@
+"AppBuild"
+{
+	"AppID" "__APP_ID__"
+	"Desc" "BlockDuel local build"
+	"ContentRoot" "../build/windows/x64/runner/Release"
+	"BuildOutput" "../build/steam_output"
+	"Depots"
+	{
+		"__DEPOT_ID__" "depot_build_windows.vdf"
+	}
+}

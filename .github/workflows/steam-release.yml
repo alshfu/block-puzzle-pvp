@@ -1,0 +1,106 @@
+# Выкладка Windows-сборки в Steam (SteamPipe). Запускается ТОЛЬКО вручную.
+#
+# Собирает Windows-версию с флагом STEAM=true, кладёт рядом steam_api64.dll
+# (из секрета — библиотеку нельзя хранить в публичном репозитории) и заливает
+# сборку в указанную ветку Steam. Перевод сборки в ветку default делается
+# вручную в Steamworks после проверки.
+#
+# Нужные переменные и секреты описаны в steam/README.md. Пока они не заданы,
+# job завершается на первом шаге с понятным сообщением.
+
+name: Steam release
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Ветка Steam для сборки"
+        default: "beta"
+        required: true
+      description:
+        description: "Описание сборки"
+        default: "CI build"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022 # см. комментарий в desktop-build.yml
+    env:
+      STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
+      STEAM_SUPPORTER_DLC: ${{ vars.STEAM_SUPPORTER_DLC }}
+    steps:
+      - name: Check configuration
+        shell: bash
+        env:
+          HAS_USER: ${{ secrets.STEAM_USERNAME != '' }}
+          HAS_VDF: ${{ secrets.STEAM_CONFIG_VDF != '' }}
+          HAS_DLL: ${{ secrets.STEAM_API_DLL_B64 != '' }}
+        run: |
+          missing=""
+          [ -n "$STEAM_APP_ID" ] || missing="$missing vars.STEAM_APP_ID"
+          [ "$HAS_USER" = "true" ] || missing="$missing secrets.STEAM_USERNAME"
+          [ "$HAS_VDF" = "true" ] || missing="$missing secrets.STEAM_CONFIG_VDF"
+          [ "$HAS_DLL" = "true" ] || missing="$missing secrets.STEAM_API_DLL_B64"
+          if [ -n "$missing" ]; then
+            echo "::error::Не заданы:$missing (см. steam/README.md)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - name: Install unzip
+        run: choco install unzip -y --no-progress
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.3"
+          cache: true
+
+      - run: flutter pub get
+
+      - run: flutter test
+
+      - name: Build Windows (Steam)
+        shell: bash
+        run: >
+          flutter build windows --release
+          --dart-define=STEAM=true
+          --dart-define=STEAM_APP_ID=$STEAM_APP_ID
+          --dart-define=STEAM_SUPPORTER_DLC=${STEAM_SUPPORTER_DLC:-0}
+          --dart-define=PARTY_HOST=pvp.alshfu.com
+          --dart-define=PARTY_TLS=true
+
+      - name: Add steam_api64.dll
+        shell: bash
+        env:
+          DLL_B64: ${{ secrets.STEAM_API_DLL_B64 }}
+        run: echo "$DLL_B64" | base64 -d > build/windows/x64/runner/Release/steam_api64.dll
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockduel-steam-windows
+          path: build/windows/x64/runner/Release
+          retention-days: 14
+
+  upload:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: blockduel-steam-windows
+          path: content/windows
+
+      - uses: game-ci/steam-deploy@v3
+        with:
+          username: ${{ secrets.STEAM_USERNAME }}
+          configVdf: ${{ secrets.STEAM_CONFIG_VDF }}
+          appId: ${{ vars.STEAM_APP_ID }}
+          buildDescription: ${{ inputs.description }}
+          rootPath: content
+          depot1Path: windows
+          releaseBranch: ${{ inputs.branch }}

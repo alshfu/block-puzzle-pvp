@@ -19,6 +19,7 @@ import 'auth/sync_controller.dart';
 import 'l10n/tr.dart';
 import 'platform/window_service.dart';
 import 'settings/settings_controller.dart';
+import 'steam/steam_sync.dart';
 import 'ui/design_tokens.dart';
 import 'ui/router.dart';
 import 'ui/theme/custom_themes_controller.dart';
@@ -47,6 +48,8 @@ class BlockDuelApp extends ConsumerWidget {
         .update(enabled: musicOn, theme: themeId, volume: musicVolume);
     // Поднимаем синхронизацию прогресса (no-op без Firebase/входа).
     ref.watch(syncControllerProvider);
+    // Steam-сборка: разово отправляем открытые ачивки в Steam (иначе no-op).
+    ref.watch(steamStartupSyncProvider);
     // Десктоп: окно следует за настройкой «Полный экран» (идемпотентно; на
     // web/мобильных сервис — заглушка).
     final fullscreen = ref.watch(

@@ -16,6 +16,7 @@
     "deploy:rules": "firebase deploy --only firestore:rules --project blockduel-web",
     "build:macos": "flutter build macos --release --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
     "build:windows": "flutter build windows --release --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
+    "build:windows:steam": "flutter build windows --release --dart-define=STEAM=true --dart-define=STEAM_APP_ID=%STEAM_APP_ID% --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
     "build:linux": "flutter build linux --release --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
     "run:macos:prod": "flutter run -d macos --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
     "server:dev": "tsx server/index.ts",

@@ -24,8 +24,9 @@
 - **Онлайн PvP** — `lib/online/` (wire-протокол, маппинг в GameState) ↔ `server/{index.ts,lobby.ts,challenge.ts,room.ts,leaderboard.ts,limits.ts}` (Node WS на VPS, server-authoritative, ELO K=24, **импортирует `legacy-ts/core`**).
 - **Auth + sync** — `lib/auth/` + `lib/firebase_options.dart` (Google sign-in через Firebase, проект `blockduel-web`, Firestore cross-device sync; правила — `firestore.rules`).
 - **Платформа** — `lib/platform/`: `build_flags.dart` (единственное место, где решается «что показывать на этой платформе»: `steamBuild` через `--dart-define=STEAM=true`, `isDesktopNative`, именованные возможности — виджеты платформу сами не проверяют) и `window_service.dart` (полный экран / выход на десктопе через `window_manager`; на web и мобильных — заглушка).
+- **Steam** — `lib/steam/`: `steam_service.dart` (интерфейс: SteamID, билет для сервера, достижения, DLC, статус) + реализация на пакете `steamworks` (FFI, только Windows и только при `STEAM=true`; иначе заглушка), `steam_sync.dart` (стартовая отправка открытых ачивок). Заливка сборок — `steam/README.md`, workflow `steam-release.yml` (ручной). FFI-часть не проверена на живом Steam — нужен AppID.
 - **Хранилище** — `lib/storage/` (profile, stats, settings, saveGame; детерминистичный resume 7-bag).
-- **Tests** — `test/` — **498 тестов** (core, modes, game, online, achievements, audio, decor, pilot, invariants…), включая golden-тесты детерминизма **бит-в-бит с TS-ядром** (`test/golden/determinism_golden_test.dart`, `test/core/rng_golden_test.dart`) и тесты режимов (`test/modes/`); `test/invariants/` — тесты-инварианты на неочевидные баги (resume, пауза, раскладка всех экранов × окна × темы, сквозные сценарии игрового экрана) — при новом экране добавь маршрут в `screens_layout_test.dart`. Плюс `integration_test/`.
+- **Tests** — `test/` — **510 тестов** (core, modes, game, online, achievements, audio, decor, pilot, invariants…), включая golden-тесты детерминизма **бит-в-бит с TS-ядром** (`test/golden/determinism_golden_test.dart`, `test/core/rng_golden_test.dart`) и тесты режимов (`test/modes/`); `test/invariants/` — тесты-инварианты на неочевидные баги (resume, пауза, раскладка всех экранов × окна × темы, сквозные сценарии игрового экрана) — при новом экране добавь маршрут в `screens_layout_test.dart`. Плюс `integration_test/`.
 - **Legacy-TS тесты** — `tests/` Vitest, 13 файлов, **105 тестов** (покрывают `legacy-ts/core` + серверную логику; гоняются `npm test`).
 - **Tools** — `tools/bot-sim.ts` (калибровка бота, по TS-ядру), `tools/gen_test_plan.py` (QA-планы в `qa/`), `tools/pentest_local.mjs`.
 - **PartyKit-вариант** — `party/*.ts` + `partykit.json` сохранены как инертная опция, не задействованы (онлайн крутится на собственном VPS). Пакет `partykit` удалён из зависимостей (тянул уязвимый undici); для реанимации варианта — `npm i -D partykit` и вернуть скрипты `party:dev`/`party:deploy`.
@@ -37,7 +38,7 @@
 ```bash
 # Flutter (основное приложение) — из корня
 flutter run -d chrome          # dev-запуск Web
-flutter test                   # 498 тестов
+flutter test                   # 510 тестов
 flutter analyze                # статический анализ
 npm run build:flutter          # release-сборка Web (PARTY_HOST=pvp.alshfu.com)
 npm run deploy:flutter         # build + gh-pages → прод Pages (~30 сек)

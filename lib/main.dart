@@ -21,6 +21,9 @@ import 'online/party_host.dart';
 import 'platform/window_service.dart';
 import 'platform/window_service_stub.dart'
     if (dart.library.io) 'platform/window_service_io.dart';
+import 'steam/steam_service.dart';
+import 'steam/steam_service_stub.dart'
+    if (dart.library.ffi) 'steam/steam_service_ffi.dart';
 import 'storage/prefs.dart';
 import 'storage/ts_import.dart';
 import 'util/log.dart';
@@ -36,6 +39,8 @@ Future<void> main() async {
   // Десктоп: минимальный размер и заголовок окна (на web/мобильных — no-op).
   final window = createWindowService();
   await window.init();
+  // Steam-сборка: подключение к клиенту Steam (вне Steam — заглушка).
+  final steam = createSteamService();
   // Cut-over: один раз переносим локальный прогресс старой TS-версии (web-only;
   // на других платформах no-op). До build() ViewModel — чтобы они прочитали.
   await importLegacyTsData(prefs);
@@ -52,6 +57,7 @@ Future<void> main() async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         windowServiceProvider.overrideWithValue(window),
+        steamServiceProvider.overrideWithValue(steam),
       ],
       child: const BlockDuelApp(),
     ),

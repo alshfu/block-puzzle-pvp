@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../profile/profile_controller.dart';
+import '../steam/steam_service.dart';
 import '../storage/prefs.dart';
 import '../util/log.dart';
 import 'achievement.dart';
@@ -50,6 +51,12 @@ class AchievementsController extends Notifier<Map<String, AchProgress>> {
     }
   }
 
+  /// Отправляет в Steam все уже открытые ачивки. Вызывается при старте:
+  /// прогресс, набранный до запуска через Steam (или пока Steam был
+  /// недоступен), не теряется. Повторная отправка открытого достижения
+  /// безвредна.
+  void syncUnlockedToSteam() => _mirrorToSteam(unlocked);
+
   /// Множество разблокированных id (для UI/синхронизации).
   Set<String> get unlocked => {
     for (final e in state.entries)
@@ -70,6 +77,17 @@ class AchievementsController extends Notifier<Map<String, AchProgress>> {
       xp += def.rewardXp;
     }
     if (xp > 0) ref.read(profileControllerProvider.notifier).addXp(xp);
+    _mirrorToSteam(result.unlocked.map((d) => d.id));
+  }
+
+  /// Дублирует разблокировки в достижения Steam (вне Steam — no-op). API-имя
+  /// достижения в Steam совпадает с id ачивки.
+  void _mirrorToSteam(Iterable<String> ids) {
+    final steam = ref.read(steamServiceProvider);
+    if (!steam.available) return;
+    for (final id in ids) {
+      steam.unlockAchievement(id);
+    }
   }
 
   int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -101,7 +119,12 @@ class AchievementsController extends Notifier<Map<String, AchProgress>> {
       }
     }
     if (!changed) return;
+    final added = {
+      for (final e in next.entries)
+        if (e.value.unlocked && !(state[e.key]?.unlocked ?? false)) e.key,
+    };
     state = next;
+    _mirrorToSteam(added);
     ref
         .read(sharedPreferencesProvider)
         .setString(
