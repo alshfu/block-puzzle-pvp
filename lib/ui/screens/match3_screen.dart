@@ -20,8 +20,10 @@ import '../decor/cell_fx.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
+import '../responsive.dart';
 import '../widgets/icon_title.dart';
 import '../widgets/match3_board_view.dart';
+import '../widgets/scaled_box.dart';
 
 /// Экран режима «Match-3 PvP».
 class Match3Screen extends ConsumerStatefulWidget {
@@ -107,7 +109,16 @@ class _Match3ScreenState extends ConsumerState<Match3Screen> {
                 final wide = constraints.maxWidth >= _match3SideBySideWidth;
                 return Center(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: wide ? 920 : 460),
+                    constraints: BoxConstraints(
+                      // Большое окно: поле до ~80 % высоты, панель — в desktopScale.
+                      maxWidth: wide
+                          ? wideBoardSide(
+                                  MediaQuery.sizeOf(context),
+                                  base: 568,
+                                ) +
+                                352 * desktopScale(MediaQuery.sizeOf(context))
+                          : 460,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
                       child: wide
@@ -294,19 +305,25 @@ class _WideLayout extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: Center(child: board)),
-              const SizedBox(width: 20),
-              SizedBox(
-                width: 300,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _Match3Scoreboard(tokens: tokens, state: state),
-                    const SizedBox(height: 18),
-                    _TurnBar(tokens: tokens, state: state),
-                    const SizedBox(height: 18),
-                    _Hint(tokens: tokens),
-                  ],
-                ),
+              SizedBox(width: 20 * desktopScale(MediaQuery.sizeOf(context))),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ScaledBox(
+                    width: 300,
+                    scale: desktopScale(MediaQuery.sizeOf(context)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _Match3Scoreboard(tokens: tokens, state: state),
+                        const SizedBox(height: 18),
+                        _TurnBar(tokens: tokens, state: state),
+                        const SizedBox(height: 18),
+                        _Hint(tokens: tokens),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

@@ -46,6 +46,7 @@ import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
 import '../widgets/icon_title.dart';
 import '../widgets/puzzle_board_view.dart';
+import '../widgets/scaled_box.dart';
 
 /// Порог ширины для раскладки «поле слева + рука справа».
 const double _puzzleSideBySideWidth = 720;
@@ -293,64 +294,70 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen>
         children: [
           const ThemeBackdrop(),
           SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _pickerMaxWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 16, 6),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => context.go('/'),
-                            tooltip: tr('Назад'),
-                            icon: Icon(Icons.arrow_back, color: theme.ink),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                tr('Силуэты'),
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: theme.ink,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  fontFamily: theme.fontDisplay,
+            // Десктоп: экран на макетном холсте, увеличен в desktopScale.
+            child: DesktopCanvas(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _pickerMaxWidth),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 16, 6),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: () => context.go('/'),
+                              tooltip: tr('Назад'),
+                              icon: Icon(Icons.arrow_back, color: theme.ink),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  tr('Силуэты'),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: theme.ink,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    fontFamily: theme.fontDisplay,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        controller: _pickerScroll,
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                        children: [
-                          Text(
-                            tr(
-                              'Собери силуэт из выданных фигур. Ставить можно '
-                              'только внутри контура.',
+                      Expanded(
+                        child: ListView(
+                          controller: _pickerScroll,
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                          children: [
+                            Text(
+                              tr(
+                                'Собери силуэт из выданных фигур. Ставить можно '
+                                'только внутри контура.',
+                              ),
+                              style: TextStyle(
+                                color: theme.muted,
+                                fontSize: 13,
+                              ),
                             ),
-                            style: TextStyle(color: theme.muted, fontSize: 13),
-                          ),
-                          const SizedBox(height: 10),
-                          _CampaignSummary(theme: theme, progress: progress),
-                          for (final chapter in progress.chapters)
-                            _ChapterSection(
-                              theme: theme,
-                              chapter: chapter,
-                              onStart: _start,
-                            ),
-                        ],
+                            const SizedBox(height: 10),
+                            _CampaignSummary(theme: theme, progress: progress),
+                            for (final chapter in progress.chapters)
+                              _ChapterSection(
+                                theme: theme,
+                                chapter: chapter,
+                                onStart: _start,
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -401,84 +408,91 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen>
           children: [
             const ThemeBackdrop(),
             SafeArea(
-              child: Column(
-                children: [
-                  _PlayTopBar(
-                    theme: theme,
-                    title: tr(state.def.name),
-                    moves: state.movesUsed,
-                    budget: puzzleMoveBudget(state.def),
-                    elapsed: _elapsed,
-                    onBack: _toList,
-                    onRestart: _restart,
-                  ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final wide =
-                            constraints.maxWidth >= _puzzleSideBySideWidth;
-                        final content = wide
-                            ? Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      flex: 5,
-                                      child: Center(child: board),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      flex: 4,
-                                      child: SingleChildScrollView(child: side),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  8,
-                                  12,
-                                  12,
-                                ),
-                                child: Column(
-                                  children: [
-                                    // Высокие силуэты не выталкивают руку за
-                                    // экран: поле ужимается по высоте окна.
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxWidth: 520,
-                                        maxHeight: (constraints.maxHeight * 0.6)
-                                            .clamp(160.0, 520.0),
-                                      ),
-                                      child: board,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    side,
-                                  ],
-                                ),
-                              );
-                        return Stack(
-                          children: [
-                            content,
-                            if (state.solved)
-                              _WinOverlay(
-                                theme: theme,
-                                score: state.score,
-                                stars: puzzleStars(state.def, state.score),
-                                elapsed: _elapsed,
-                                onNext: next == null
-                                    ? null
-                                    : () => _start(next),
-                                onList: _toList,
-                              ),
-                          ],
-                        );
-                      },
+              // Десктоп: экран на макетном холсте, увеличен в desktopScale.
+              child: DesktopCanvas(
+                child: Column(
+                  children: [
+                    _PlayTopBar(
+                      theme: theme,
+                      title: tr(state.def.name),
+                      moves: state.movesUsed,
+                      budget: puzzleMoveBudget(state.def),
+                      elapsed: _elapsed,
+                      onBack: _toList,
+                      onRestart: _restart,
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final wide =
+                              constraints.maxWidth >= _puzzleSideBySideWidth;
+                          final content = wide
+                              ? Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        flex: 5,
+                                        child: Center(child: board),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        flex: 4,
+                                        child: SingleChildScrollView(
+                                          child: side,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    8,
+                                    12,
+                                    12,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      // Высокие силуэты не выталкивают руку за
+                                      // экран: поле ужимается по высоте окна.
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth: 520,
+                                          maxHeight:
+                                              (constraints.maxHeight * 0.6)
+                                                  .clamp(160.0, 520.0),
+                                        ),
+                                        child: board,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      side,
+                                    ],
+                                  ),
+                                );
+                          return Stack(
+                            children: [
+                              content,
+                              if (state.solved)
+                                _WinOverlay(
+                                  theme: theme,
+                                  score: state.score,
+                                  stars: puzzleStars(state.def, state.score),
+                                  elapsed: _elapsed,
+                                  onNext: next == null
+                                      ? null
+                                      : () => _start(next),
+                                  onList: _toList,
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
