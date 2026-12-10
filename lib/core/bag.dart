@@ -89,6 +89,20 @@ class Bag {
     return _queue.first;
   }
 
+  /// Подсматривает тип, который вернёт [drawAvoiding] с теми же [avoidTypes],
+  /// БЕЗ выдачи. Правило выбора идентично [drawAvoiding]: первый тип очереди
+  /// вне [avoidTypes], а если таких нет — верх очереди. Превью, построенное на
+  /// простом [peek], расходится с выдачей, когда верх очереди уже есть в руке.
+  /// Только Dart-сторона (в TS-ядре превью нет); выдачу и PRNG не меняет сверх
+  /// того же дозаполнения мешка, что делает [peek].
+  PieceType peekAvoiding(Set<PieceType> avoidTypes) {
+    if (_queue.isEmpty) {
+      _queue.addAll(_shuffle(allTypes, _rng.next));
+    }
+    final idx = _queue.indexWhere((t) => !avoidTypes.contains(t));
+    return idx == -1 ? _queue.first : _queue[idx];
+  }
+
   /// Выдаёт фигуру, по возможности не входящую в [avoidTypes]: ищет в очереди
   /// первый не-конфликтующий тип и берёт его; если таких нет — берёт верх
   /// очереди как есть. Сохраняет 7-bag fairness. TS: `Bag.drawAvoiding`.

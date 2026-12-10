@@ -98,12 +98,15 @@ class GameNotifier extends Notifier<GameState> {
   /// Выбирает фигуру из руки текущего игрока (сбрасывает ориентацию).
   void selectPiece(String pieceId) {
     if (!_inputReady) return;
-    state = state.copyWith(selectedPieceId: pieceId, orientIndex: 0);
+    state = _withPreview(
+      state.copyWith(selectedPieceId: pieceId, orientIndex: 0),
+    );
   }
 
   /// Снимает выбор фигуры.
-  void deselect() =>
-      state = state.copyWith(clearSelection: true, orientIndex: 0);
+  void deselect() => state = _withPreview(
+    state.copyWith(clearSelection: true, orientIndex: 0),
+  );
 
   /// Поворачивает выбранную фигуру на следующую ориентацию.
   void rotateSelected() {
@@ -168,7 +171,7 @@ class GameNotifier extends Notifier<GameState> {
       clearSelection: true,
       orientIndex: 0,
       clearHint: true,
-      nextPieces: _peekNext(),
+      nextPieces: _peekNext(players),
     );
     return true;
   }
@@ -188,10 +191,12 @@ class GameNotifier extends Notifier<GameState> {
     final hint = [
       for (final cell in move.cells) Coord(move.r + cell.r, move.c + cell.c),
     ];
-    state = state.copyWith(
-      selectedPieceId: move.pieceId,
-      orientIndex: oi,
-      hintCells: hint,
+    state = _withPreview(
+      state.copyWith(
+        selectedPieceId: move.pieceId,
+        orientIndex: oi,
+        hintCells: hint,
+      ),
     );
     _hintTimer?.cancel();
     _hintTimer = Timer(const Duration(seconds: 3), () {
@@ -241,9 +246,11 @@ class GameNotifier extends Notifier<GameState> {
       config.cfg.flipEnabled,
     );
     // Показать выбор и ориентацию (наглядно, как реальные действия игрока).
-    state = state.copyWith(
-      selectedPieceId: move.pieceId,
-      orientIndex: _orientIndexOf(os, move.cells),
+    state = _withPreview(
+      state.copyWith(
+        selectedPieceId: move.pieceId,
+        orientIndex: _orientIndexOf(os, move.cells),
+      ),
     );
     _applyPlacement(move.pieceId, move.cells, move.r, move.c);
     return true;
@@ -353,12 +360,53 @@ class GameNotifier extends Notifier<GameState> {
       turnLimit: limit,
       turnRemaining: limit,
       cfg: config.cfg,
-      nextPieces: _peekNext(),
+      nextPieces: _peekNext(players),
     );
   }
 
-  /// Следующая фигура каждого мешка (для превью «дальше»).
-  List<PieceType> _peekNext() => [_bags[0].peek(), _bags[1].peek()];
+  /// Следующая фигура каждого игрока (для превью «дальше») — ровно та, что
+  /// выдаст [Bag.drawAvoiding] после хода.
+  ///
+  /// Добор избегает типов, ОСТАЮЩИХСЯ в руке, поэтому результат зависит от
+  /// того, какой фигурой сыграют: для текущего игрока берём выбранную
+  /// ([selectedPieceId]); пока выбора нет (и для второго игрока) — первую в
+  /// руке. Как только фигура выбрана, превью точное.
+  List<PieceType> _peekNext(
+    List<PlayerState> players, {
+    int? current,
+    String? selectedPieceId,
+  }) => [
+    for (var i = 0; i < players.length; i++)
+      _bags[i].peekAvoiding(
+        _typesLeftAfterPlaying(
+          players[i].hand,
+          i == current ? selectedPieceId : null,
+        ),
+      ),
+  ];
+
+  /// Типы, которые останутся в руке [hand], если сыграть фигуру [playedId]
+  /// (или первую, если [playedId] не задан / не найден).
+  Set<PieceType> _typesLeftAfterPlaying(
+    List<PieceInstance> hand,
+    String? playedId,
+  ) {
+    if (hand.isEmpty) return const {};
+    final played = hand.any((p) => p.id == playedId) ? playedId : hand.first.id;
+    return {
+      for (final p in hand)
+        if (p.id != played) p.type,
+    };
+  }
+
+  /// Пересчитывает превью под текущий выбор фигуры в [s].
+  GameState _withPreview(GameState s) => s.copyWith(
+    nextPieces: _peekNext(
+      s.players,
+      current: s.current,
+      selectedPieceId: s.selectedPieceId,
+    ),
+  );
 
   /// Раздаёт руку из [k] фигур, по возможности без повторов типов.
   List<PieceInstance> _dealHand(Bag bag, int k) {
@@ -413,7 +461,7 @@ class GameNotifier extends Notifier<GameState> {
       turnLimit: limit,
       turnRemaining: limit,
       cfg: config.cfg,
-      nextPieces: _peekNext(),
+      nextPieces: _peekNext(players),
     );
   }
 
@@ -525,7 +573,7 @@ class GameNotifier extends Notifier<GameState> {
       lastBaseGain: baseGain,
       lastBonusGain: bonusGain,
       lastPerfectGain: perfectGain,
-      nextPieces: _peekNext(),
+      nextPieces: _peekNext(players),
     );
 
     // Досрочная победа по отрыву (только если задана в конфиге, см.
