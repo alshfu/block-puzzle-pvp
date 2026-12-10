@@ -41,7 +41,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: "3.44.1" # синхронно с локальной средой (HANDOFF.md)
+          flutter-version: "3.47.3" # синхронно с локальной средой: на 3.44.1 тесты-инварианты раскладки падали только в CI
           cache: true
 
       - run: flutter pub get

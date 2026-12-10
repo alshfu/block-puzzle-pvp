@@ -15,7 +15,7 @@
 - Старый TS/React-фронт перенесён в **`legacy-ts/`** и ретайрнут. **НО:** его pure-TS ядро `legacy-ts/core` ещё **живое** — это зависимость Node PvP-сервера (`server/`).
 - **Прод на Flutter Web.** Cut-over выполнен 2026-06-10 (`npm run deploy:flutter`) — GitHub Pages отдаёт Flutter-сборку. VPS-сервер не трогался (Flutter-клиент говорит по тому же WS-протоколу).
 - **Архитектура — строго MVVM** (Model=ядро/репозитории, ViewModel=Riverpod-нотифайеры без `BuildContext`, View=виджеты без логики).
-- **Стек:** Dart 3.12 / Flutter 3.44.1 / Flame 1.37 / Riverpod 3.3.1. **399 Flutter-тестов + 55 TS** зелёные, `flutter analyze` чист, `npm audit` 0 уязвимостей (2026-08-23).
+- **Стек:** Dart 3.12 / Flutter 3.47.3 / Flame 1.37 / Riverpod 3.3.1. **399 Flutter-тестов + 55 TS** зелёные, `flutter analyze` чист, `npm audit` 0 уязвимостей (2026-08-23).
 - **IDE пользователя:** **IntelliJ IDEA Ultimate 2026.1.3** + плагины Flutter/Dart/Android. Бесплатные альтернативы (VS Code, Android Studio как «бесплатная», Cursor) **не предлагать** — оплачена JetBrains All Products подписка.
 - **Источник правды по правилам** — `TZ_BlockDuel_9x9.md` (RU, v1.0).
 

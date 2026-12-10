@@ -900,10 +900,19 @@ class _NextPreview extends StatelessWidget {
             borderRadius: BorderRadius.circular(theme.btnRadius),
             border: Border.all(color: theme.line),
           ),
-          child: MiniPiece(
-            cells: baseShapes[type]!,
-            owner: owner,
-            cellSize: 10,
+          // Фиксированная высота (2 клетки — самая высокая базовая фигура):
+          // иначе плоская I делает блок на 10 px ниже и доска «прыгает»
+          // при смене хода.
+          child: SizedBox(
+            height: 20,
+            child: Center(
+              widthFactor: 1,
+              child: MiniPiece(
+                cells: baseShapes[type]!,
+                owner: owner,
+                cellSize: 10,
+              ),
+            ),
           ),
         ),
       ],

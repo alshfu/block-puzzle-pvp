@@ -172,7 +172,7 @@ against `legacy-ts/`).
 
 ## Stack
 
-- **Dart 3.12 + Flutter 3.44 + Flame 1.37** — app & rendering
+- **Dart 3.12 + Flutter 3.47 + Flame 1.37** — app & rendering
 - **Riverpod 3.3** — state management (MVVM view-models)
 - **flutter_test + integration_test** — unit / widget / E2E tests
 - **Node + `ws` + tsx** (`server/`) — online PvP backend, server-authoritative
