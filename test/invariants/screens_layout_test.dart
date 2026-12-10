@@ -38,6 +38,7 @@ const List<String> _routes = [
   '/daily',
   '/season',
   '/showcase',
+  '/challenge',
   '/memory',
   '/memory-duel',
   '/coop',

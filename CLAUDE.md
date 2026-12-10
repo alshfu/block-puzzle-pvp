@@ -21,11 +21,11 @@
 - **ViewModel-слой (Riverpod-нотифайеры, без `BuildContext`)** — `lib/game/game_notifier.dart` (офлайн-матч: бот, blitz tick, save/resume), `lib/online/online_game_notifier.dart` (онлайн-матч, reconnect), контроллеры в `lib/{achievements,audio,auth,daily,profile,settings,shop,tutorial}/`.
 - **View-слой** (`lib/ui/`) — `screens/` (Menu, Setup, Game, Profile, Settings, Tutorial, Daily, Shop, Achievements, Leaderboard, OnlineMenu, OnlineGame, Stats…), `widgets/` (BoardView, HandView, TurnTimer, MiniPiece…), `decor/` (маскоты, конфетти, ComboFlash), `theme/` + `design_tokens.dart` (темы `neutral`, `candy`, `night`), `responsive.dart`.
 - **Звук** — `lib/audio/` (синтез, фоновые темы; порт Web Audio-подхода).
-- **Онлайн PvP** — `lib/online/` (wire-протокол, маппинг в GameState) ↔ `server/{index.ts,lobby.ts,room.ts,leaderboard.ts,limits.ts}` (Node WS на VPS, server-authoritative, ELO K=24, **импортирует `legacy-ts/core`**).
+- **Онлайн PvP** — `lib/online/` (wire-протокол, маппинг в GameState) ↔ `server/{index.ts,lobby.ts,challenge.ts,room.ts,leaderboard.ts,limits.ts}` (Node WS на VPS, server-authoritative, ELO K=24, **импортирует `legacy-ts/core`**).
 - **Auth + sync** — `lib/auth/` + `lib/firebase_options.dart` (Google sign-in через Firebase, проект `blockduel-web`, Firestore cross-device sync; правила — `firestore.rules`).
 - **Хранилище** — `lib/storage/` (profile, stats, settings, saveGame; детерминистичный resume 7-bag).
-- **Tests** — `test/` — **474 теста** (core, modes, game, online, achievements, audio, decor, pilot, invariants…), включая golden-тесты детерминизма **бит-в-бит с TS-ядром** (`test/golden/determinism_golden_test.dart`, `test/core/rng_golden_test.dart`) и тесты режимов (`test/modes/`); `test/invariants/` — тесты-инварианты на неочевидные баги (resume, пауза, раскладка всех экранов × окна × темы, сквозные сценарии игрового экрана) — при новом экране добавь маршрут в `screens_layout_test.dart`. Плюс `integration_test/`.
-- **Legacy-TS тесты** — `tests/` Vitest, 12 файлов, **96 тестов** (покрывают `legacy-ts/core` + серверную логику; гоняются `npm test`).
+- **Tests** — `test/` — **483 теста** (core, modes, game, online, achievements, audio, decor, pilot, invariants…), включая golden-тесты детерминизма **бит-в-бит с TS-ядром** (`test/golden/determinism_golden_test.dart`, `test/core/rng_golden_test.dart`) и тесты режимов (`test/modes/`); `test/invariants/` — тесты-инварианты на неочевидные баги (resume, пауза, раскладка всех экранов × окна × темы, сквозные сценарии игрового экрана) — при новом экране добавь маршрут в `screens_layout_test.dart`. Плюс `integration_test/`.
+- **Legacy-TS тесты** — `tests/` Vitest, 13 файлов, **105 тестов** (покрывают `legacy-ts/core` + серверную логику; гоняются `npm test`).
 - **Tools** — `tools/bot-sim.ts` (калибровка бота, по TS-ядру), `tools/gen_test_plan.py` (QA-планы в `qa/`), `tools/pentest_local.mjs`.
 - **PartyKit-вариант** — `party/*.ts` + `partykit.json` сохранены как инертная опция, не задействованы (онлайн крутится на собственном VPS). Пакет `partykit` удалён из зависимостей (тянул уязвимый undici); для реанимации варианта — `npm i -D partykit` и вернуть скрипты `party:dev`/`party:deploy`.
 - **Legacy** — `legacy/blockduel-demo.html` и `legacy/blockduel-jsx-prototype/` — инертный визуальный референс, не в сборке (`legacy/README.md`); `legacy-ts/` — бывший фронт, см. выше.
@@ -36,7 +36,7 @@
 ```bash
 # Flutter (основное приложение) — из корня
 flutter run -d chrome          # dev-запуск Web
-flutter test                   # 474 теста
+flutter test                   # 483 теста
 flutter analyze                # статический анализ
 npm run build:flutter          # release-сборка Web (PARTY_HOST=pvp.alshfu.com)
 npm run deploy:flutter         # build + gh-pages → прод Pages (~30 сек)
@@ -45,7 +45,7 @@ npm run run:macos:prod         # flutter run -d macos с прод PARTY_HOST
 npm run deploy:rules           # firebase deploy --only firestore:rules
 
 # Legacy-TS ядро + сервер
-npm test                       # Vitest (one-shot, 96 тестов: ядро + сервер)
+npm test                       # Vitest (one-shot, 105 тестов: ядро + сервер)
 npm run typecheck              # tsc -b --noEmit
 npm run server:dev             # локальный WS-сервер (PORT=1999)
 npm run server:start           # то же, для прода (systemd на VPS)

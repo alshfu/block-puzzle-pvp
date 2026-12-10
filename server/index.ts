@@ -5,11 +5,13 @@
  *   - /parties/lobby/main         — singleton-лобби (matchmaking)
  *   - /parties/room/<roomId>      — отдельная комната-матч
  *   - /parties/leaderboard/main   — глобальный ELO-лидерборд
+ *   - /parties/challenge/main     — очередь зрителей эфира против ИИ
  *
  * Запуск:
  *   npx tsx server/index.ts
  * Переменные окружения:
  *   PORT                — порт (по умолчанию 1999)
+ *   CHALLENGE_HOST_KEY  — ключ ведущего эфира для очереди зрителей (пусто → выкл.)
  *   LEADERBOARD_FILE    — путь к persistent JSON (по умолч. ./data/leaderboard.json)
  */
 import { randomInt, randomUUID } from "node:crypto";
@@ -18,6 +20,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import type { OnlineProfile } from "../party/protocol";
 import { Leaderboard } from "./leaderboard";
 import { RateLimiter } from "./limits";
+import { ChallengeQueue } from "./challenge";
 import { Lobby } from "./lobby";
 import { Room } from "./room";
 
@@ -40,7 +43,13 @@ const leaderboard = new Leaderboard(LEADERBOARD_FILE);
 
 const rooms = new Map<string, Room>();
 
-const lobby = new Lobby((a, b, tokenA, tokenB) => {
+/** Создаёт комнату-матч для пары игроков (общая для lobby и challenge). */
+function createMatch(
+  a: OnlineProfile,
+  b: OnlineProfile,
+  tokenA: string,
+  tokenB: string,
+): string {
   if (rooms.size >= MAX_ROOMS) throw new Error("room cap reached"); // M2
   // L1/L2: непредсказуемые roomId и seed (crypto вместо Math.random/времени).
   const roomId = `m_${randomUUID()}`;
@@ -64,7 +73,16 @@ const lobby = new Lobby((a, b, tokenA, tokenB) => {
     if (r && r.state.status === "waiting") rooms.delete(roomId);
   }, WAITING_ROOM_TTL_MS);
   return roomId;
-});
+}
+
+const lobby = new Lobby(createMatch);
+
+// Очередь зрителей эфира. Без CHALLENGE_HOST_KEY хост зарегистрироваться не
+// может — очередь принимает зрителей, но матчи не создаются.
+const challenge = new ChallengeQueue(
+  process.env.CHALLENGE_HOST_KEY ?? "",
+  createMatch,
+);
 
 // ─── HTTP + WS upgrade ─────────────────────────────────────────────────────
 const httpServer = createServer((req, res) => {
@@ -151,6 +169,10 @@ wss.on("connection", (ws: WebSocket, _req: IncomingMessage, route: Route) => {
     lobby.handleConnection(ws);
     return;
   }
+  if (route.party === "challenge") {
+    challenge.handleConnection(ws);
+    return;
+  }
   if (route.party === "room") {
     let room = rooms.get(route.roomId);
     if (!room) {
@@ -229,14 +251,14 @@ process.on("unhandledRejection", (err) => console.error("[server] unhandledRejec
 
 // ─── route parsing ─────────────────────────────────────────────────────────
 interface Route {
-  party: "lobby" | "room" | "leaderboard";
+  party: "lobby" | "room" | "leaderboard" | "challenge";
   roomId: string;
 }
 
 function parseRoute(req: IncomingMessage): Route | null {
   if (!req.url) return null;
   // ws://host/parties/<party>/<roomId>   совместимо с PartySocket
-  const m = req.url.match(/^\/parties\/(lobby|room|leaderboard)\/([^/?#]+)/);
+  const m = req.url.match(/^\/parties\/(lobby|room|leaderboard|challenge)\/([^/?#]+)/);
   if (!m) return null;
   return { party: m[1] as Route["party"], roomId: decodeURIComponent(m[2]) };
 }

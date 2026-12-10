@@ -21,6 +21,8 @@
  *   NICK     — ник бота (default PilotBot)
  *   LEVEL    — easy|medium|hard (default medium)
  *   DELAY_MS — пауза «обдумывания» перед ходом (default 600)
+ *   PARTY    — lobby (default) | challenge: встать зрителем в очередь эфира
+ *              (`/parties/challenge/main`) и сыграть против ИИ ведущего
  *   REMATCH  — 1 → соглашаться на ремач и играть дальше (default выход после матча)
  *   MAX_TURNS — сдаться на своём ходу после N общих ходов (default 400).
  *     Нужен, потому что два сильных бота играют практически бесконечно:
@@ -47,6 +49,8 @@ const LEVEL = (process.env.LEVEL ?? "medium") as BotLevel;
 const DELAY_MS = Number(process.env.DELAY_MS ?? 600);
 const REMATCH = process.env.REMATCH === "1";
 const MAX_TURNS = Number(process.env.MAX_TURNS ?? 400);
+/** Очередь: обычный quickmatch (`lobby`) или очередь зрителей эфира. */
+const PARTY = process.env.PARTY === "challenge" ? "challenge" : "lobby";
 
 const me: OnlineProfile = {
   id: `e2e-bot-${Math.random().toString(36).slice(2, 10)}`,
@@ -62,7 +66,7 @@ function log(msg: string): void {
 // ─── Lobby: queue → matched ──────────────────────────────────────────────
 
 function joinLobby(): void {
-  const ws = new WebSocket(`${SCHEME}://${HOST}/parties/lobby/main`);
+  const ws = new WebSocket(`${SCHEME}://${HOST}/parties/${PARTY}/main`);
   ws.on("open", () => {
     log(`лобби открыто (${HOST}), профиль ${me.id} «${me.nick}», queue…`);
     ws.send(JSON.stringify({ type: "queue", profile: me }));

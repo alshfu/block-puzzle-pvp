@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'firebase_options.dart';
+import 'online/party_host.dart';
 import 'storage/prefs.dart';
 import 'storage/ts_import.dart';
 import 'util/log.dart';
@@ -26,6 +27,8 @@ import 'util/log.dart';
 /// и облачный синк просто остаются недоступными (см. `AuthController`).
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Ссылка эфира может указать сервер матчей (`?pvp=host`, см. party_host).
+  applyPartyHostOverride(Uri.base);
   final prefs = await SharedPreferences.getInstance();
   // Cut-over: один раз переносим локальный прогресс старой TS-версии (web-only;
   // на других платформах no-op). До build() ViewModel — чтобы они прочитали.

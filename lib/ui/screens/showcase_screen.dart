@@ -27,6 +27,8 @@ import 'package:go_router/go_router.dart';
 import '../../game/game_notifier.dart';
 import '../../game/game_state.dart';
 import '../../game/match_config.dart';
+import '../../online/challenge_notifier.dart';
+import '../../online/online_models.dart';
 import '../../showcase/broadcast.dart';
 import '../decor/theme_backdrop.dart';
 import '../design_tokens.dart';
@@ -36,8 +38,18 @@ import '../widgets/scoreboard.dart';
 
 /// Экран режима «Авто-шоу».
 class ShowcaseScreen extends ConsumerStatefulWidget {
+  /// Ключ ведущего эфира (`/showcase?host=<ключ>`, равен `CHALLENGE_HOST_KEY`
+  /// сервера). Задан — между партиями ИИ экран принимает зрителей из очереди
+  /// `/challenge`: следующий претендент играет против ИИ в обычном
+  /// онлайн-матче на автопилоте, затем показ возвращается сюда.
+  final String? hostKey;
+
+  /// Отрыв по очкам для досрочной победы (`/showcase?lead=<число>`); `null` —
+  /// стандартные [_showcaseLeadToWin].
+  final int? leadToWin;
+
   /// Создаёт экран.
-  const ShowcaseScreen({super.key});
+  const ShowcaseScreen({super.key, this.hostKey, this.leadToWin});
 
   @override
   ConsumerState<ShowcaseScreen> createState() => _ShowcaseScreenState();
@@ -63,6 +75,13 @@ const List<String> _showcaseNames = ['AI 1', 'AI 2'];
 /// Адрес игры в подписи под доской (призыв для зрителя).
 const String _showcasePlayUrl = 'alshfu.github.io/block-puzzle-pvp';
 
+/// Профиль ИИ ведущего в матчах против зрителей.
+const OnlineProfile _showcaseHostProfile = OnlineProfile(
+  id: 'stream-ai-host',
+  nick: 'Stream AI',
+  avatar: '🤖',
+);
+
 /// Пауза между ходами ИИ в Авто-шоу (ровный темп для зрителя).
 const Duration _showcaseMoveDelay = Duration(milliseconds: 500);
 
@@ -78,11 +97,38 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
   bool _recording = false;
   bool _streaming = false;
 
+  /// Сколько зрителей ждут в очереди (режим ведущего; для подписи в кадре).
+  int _waiting = 0;
+
+  /// Действующий порог отрыва для победы.
+  int get _lead => widget.leadToWin ?? _showcaseLeadToWin;
+
+  /// Маршрут этого же экрана с его параметрами (возврат после матча зрителя).
+  String get _selfRoute => Uri(
+    path: '/showcase',
+    queryParameters: {
+      'host': widget.hostKey!,
+      if (widget.leadToWin != null) 'lead': '${widget.leadToWin}',
+    },
+  ).toString();
+
+  /// Включён ли режим ведущего эфира.
+  bool get _hosting => (widget.hostKey ?? '').isNotEmpty;
+
   @override
   void initState() {
     super.initState();
     _seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
     _config = _makeConfig(_seed);
+    if (_hosting) {
+      // После первого кадра: нотифайер нельзя менять во время построения.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref
+            .read(challengeProvider.notifier)
+            .host(_showcaseHostProfile, widget.hostKey!);
+      });
+    }
     _broadcaster.onStatus = (status) {
       if (!mounted) return;
       if (status.contains('"type":"error"') || status.contains('error')) {
@@ -100,7 +146,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
     mode: MatchMode.botvbot,
     seed: seed,
     botLevel: BotLevel.hard,
-    leadToWin: _showcaseLeadToWin,
+    leadToWin: _lead,
     botThinkDelay: _showcaseMoveDelay,
   );
 
@@ -116,6 +162,10 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
   /// Планирует новую партию (новый seed) после паузы на показ результата.
   void _scheduleRestart() {
     if (_restart != null) return;
+    // Режим ведущего: партия кончилась — зовём следующего зрителя. Если он
+    // есть, придёт `matched` и [_onChallenge] уведёт показ в его матч раньше,
+    // чем сработает перезапуск.
+    if (_hosting) ref.read(challengeProvider.notifier).next();
     _restart = Timer(const Duration(seconds: 4), () {
       final old = _config;
       setState(() {
@@ -125,6 +175,32 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
       });
       ref.invalidate(gameProvider(old));
     });
+  }
+
+  /// Реакция на очередь зрителей (режим ведущего): счётчик ожидающих и уход
+  /// в матч против претендента.
+  void _onChallenge(ChallengeState? prev, ChallengeState next) {
+    if (!_hosting || !mounted) return;
+    switch (next) {
+      case ChallengeHosting(:final waiting):
+        setState(() => _waiting = waiting);
+      case ChallengeNone():
+        setState(() => _waiting = 0);
+      case ChallengeMatched(:final roomId, :final opponent, :final token):
+        _restart?.cancel();
+        context.go(
+          '/online/game/$roomId',
+          extra: OnlineGameArgs(
+            opponent: opponent,
+            me: _showcaseHostProfile,
+            token: token,
+            autoPilot: true,
+            returnTo: _selfRoute,
+          ),
+        );
+      case ChallengeIdle() || ChallengeQueued() || ChallengeError():
+        break;
+    }
   }
 
   /// Кнопка «В эфир»: останавливает активный эфир/запись или открывает диалог.
@@ -260,6 +336,8 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
     // и доску: цель и ряд «на подходе» туда не помещаются.
     final roomy = MediaQuery.sizeOf(context).height >= 560;
 
+    if (_hosting) ref.listen(challengeProvider, _onChallenge);
+
     // Авто-перезапуск партии по окончании.
     ref.listen(gameProvider(_config), (prev, next) {
       if (next.gameOver && (prev == null || !prev.gameOver)) {
@@ -309,7 +387,7 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                       ),
                       if (roomy) ...[
                         const SizedBox(height: 8),
-                        _GoalBar(state: state, tokens: tokens),
+                        _GoalBar(state: state, tokens: tokens, lead: _lead),
                         const SizedBox(height: 8),
                         _UpcomingRow(state: state, tokens: tokens),
                       ],
@@ -330,7 +408,10 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                             ? (state.winner == null
                                   ? 'Draw — next game…'
                                   : '${_showcaseNames[state.winner!]} wins — next game…')
-                            : 'Play free: $_showcasePlayUrl',
+                            : (_hosting
+                                  ? 'Play the AI live — link in description'
+                                        ' · $_waiting in queue'
+                                  : 'Play free: $_showcasePlayUrl'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: tokens.muted,
@@ -493,7 +574,14 @@ class _GoalBar extends StatelessWidget {
   final GameState state;
   final BlockDuelTheme tokens;
 
-  const _GoalBar({required this.state, required this.tokens});
+  /// Порог отрыва для победы.
+  final int lead;
+
+  const _GoalBar({
+    required this.state,
+    required this.tokens,
+    required this.lead,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -509,7 +597,7 @@ class _GoalBar extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            '🎯 Goal: lead by $_showcaseLeadToWin pts to win · $status',
+            '🎯 Goal: lead by $lead pts to win · $status',
             maxLines: 1,
             style: TextStyle(
               color: tokens.ink,
@@ -522,7 +610,7 @@ class _GoalBar extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
-            value: (gap / _showcaseLeadToWin).clamp(0.0, 1.0),
+            value: (gap / lead).clamp(0.0, 1.0),
             minHeight: 6,
             backgroundColor: tokens.line,
             valueColor: AlwaysStoppedAnimation(leaderColor),

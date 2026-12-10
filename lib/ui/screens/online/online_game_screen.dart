@@ -59,6 +59,14 @@ class OnlineGameScreen extends ConsumerStatefulWidget {
   /// Токен слота из `matched` (SEC-2) — для аутентификации в `hello`.
   final String? token;
 
+  /// Играть за себя автопилотом с первого хода (ИИ ведущего эфира). В этом
+  /// режиме экран сам уходит на [returnTo] после матча или если соперник так
+  /// и не появился.
+  final bool autoPilot;
+
+  /// Куда уходить по «в меню» и после матча (`null` — меню онлайна).
+  final String? returnTo;
+
   /// Создаёт экран.
   const OnlineGameScreen({
     super.key,
@@ -66,6 +74,8 @@ class OnlineGameScreen extends ConsumerStatefulWidget {
     required this.me,
     required this.opponent,
     this.token,
+    this.autoPilot = false,
+    this.returnTo,
   });
 
   @override
@@ -100,6 +110,39 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
   /// Период хода пилота (как у офлайн-пилота).
   static const Duration _pilotTick = Duration(milliseconds: 650);
 
+  /// Период хода автопилота эфира — темп Авто-шоу (ход в 0,5 c).
+  static const Duration _autoPilotTick = Duration(milliseconds: 500);
+
+  /// Сколько показывать итог матча в эфире перед возвратом.
+  static const Duration _autoReturnAfterResult = Duration(seconds: 7);
+
+  /// Сколько ждать соперника, прежде чем вернуться (не пришёл по ссылке).
+  static const Duration _autoReturnNoShow = Duration(seconds: 40);
+
+  /// Таймер авто-возврата на [OnlineGameScreen.returnTo] (режим автопилота).
+  Timer? _autoReturn;
+
+  /// Куда уходить по «в меню».
+  String get _exitRoute => widget.returnTo ?? '/online';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoPilot) {
+      _pilotTimer = Timer.periodic(_autoPilotTick, (_) => _pilotStep());
+      _armAutoReturn(_autoReturnNoShow);
+    }
+  }
+
+  /// (Пере)взводит авто-возврат через [after] — только в режиме автопилота.
+  void _armAutoReturn(Duration after) {
+    if (!widget.autoPilot) return;
+    _autoReturn?.cancel();
+    _autoReturn = Timer(after, () {
+      if (mounted) context.go(_exitRoute);
+    });
+  }
+
   /// Запускает пилота: по таймеру играет за нас, когда наш ход.
   void _startPilot() {
     if (_pilotTimer != null) return;
@@ -130,6 +173,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
 
   @override
   void dispose() {
+    _autoReturn?.cancel();
     _pilotTimer?.cancel();
     super.dispose();
   }
@@ -166,13 +210,23 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
     // Конец матча: звук исхода + запись результата (один раз на matchId).
     final justOver =
         (prev?.game?.isOver != true) && (next.game?.isOver == true);
+    // Автопилот эфира: матч начался — снимаем ожидание соперника; закончился —
+    // показываем итог и возвращаемся к Авто-шоу.
+    if (widget.autoPilot) {
+      // Первый сделанный ход — соперник на месте, ожидание снимаем.
+      final moved = next.moveSeq > (prev?.moveSeq ?? 0);
+      if (moved && next.game?.isOver != true) _autoReturn?.cancel();
+      if (justOver) _armAutoReturn(_autoReturnAfterResult);
+    }
     if (justOver) {
       final game = next.game!;
       final result = game.result;
       final winner = result?.winner ?? -1;
       final draw = winner < 0;
       audio.play(draw ? Sfx.draw : (winner == next.you ? Sfx.win : Sfx.lose));
-      if (_recordedMatchId != game.matchId) {
+      // ИИ ведущего эфира (автопилот) — не игрок: его матчи не идут в
+      // профиль, статистику и ачивки (и не засыпают кадр тостами).
+      if (!widget.autoPilot && _recordedMatchId != game.matchId) {
         _recordedMatchId = game.matchId;
         _recordMatch(next);
       }
@@ -329,7 +383,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                   );
                   final topBar = _TopBar(
                     theme: theme,
-                    onMenu: () => context.go('/online'),
+                    onMenu: () => context.go(_exitRoute),
                     onResign: game.isOver ? null : vm.resign,
                     reconnecting: !match.connected && !game.isOver,
                   );
@@ -446,7 +500,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                 onToggleRematch: () => match.rematchYours
                     ? vm.cancelRematch()
                     : vm.requestRematch(),
-                onMenu: () => context.go('/online'),
+                onMenu: () => context.go(_exitRoute),
               ),
             // Тосты о вновь разблокированных PvP-ачивках (поверх всего).
             ToastStack(

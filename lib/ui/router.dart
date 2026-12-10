@@ -22,6 +22,7 @@ import 'screens/match3_screen.dart';
 import 'screens/memory_duel_screen.dart';
 import 'screens/memory_solo_screen.dart';
 import 'screens/menu_screen.dart';
+import 'screens/online/challenge_screen.dart';
 import 'screens/online/leaderboard_screen.dart';
 import 'screens/online/online_game_screen.dart';
 import 'screens/online/online_menu_screen.dart';
@@ -106,7 +107,8 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/memory',
-      pageBuilder: (context, state) => _fadeThroughPage(const MemorySoloScreen()),
+      pageBuilder: (context, state) =>
+          _fadeThroughPage(const MemorySoloScreen()),
     ),
     GoRoute(
       path: '/coop',
@@ -114,7 +116,8 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/memory-duel',
-      pageBuilder: (context, state) => _fadeThroughPage(const MemoryDuelScreen()),
+      pageBuilder: (context, state) =>
+          _fadeThroughPage(const MemoryDuelScreen()),
     ),
     GoRoute(
       path: '/match3',
@@ -136,7 +139,21 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/showcase',
-      builder: (context, state) => const ShowcaseScreen(),
+      // `?host=<ключ>` — режим ведущего эфира: Авто-шоу принимает зрителей
+      // из очереди (`/challenge`) между партиями ИИ.
+      // `?lead=<число>` — порог отрыва для победы (50..5000, иначе стандарт).
+      builder: (context, state) {
+        final q = state.uri.queryParameters;
+        final lead = int.tryParse(q['lead'] ?? '');
+        return ShowcaseScreen(
+          hostKey: q['host'],
+          leadToWin: (lead != null && lead >= 50 && lead <= 5000) ? lead : null,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/challenge',
+      builder: (context, state) => const ChallengeScreen(),
     ),
     GoRoute(path: '/shop', builder: (context, state) => const ShopScreen()),
     GoRoute(
@@ -162,6 +179,8 @@ final GoRouter appRouter = GoRouter(
             me: extra.me,
             opponent: extra.opponent,
             token: extra.token,
+            autoPilot: extra.autoPilot,
+            returnTo: extra.returnTo,
           );
         }
         // Фолбэк (deep-link / hot-reload без extra): профиль из провайдера,

@@ -61,6 +61,27 @@ export type LobbyServer2Client =
   | { type: "bot_fallback" } // ждал слишком долго — играй с ботом локально
   | { type: "error"; reason: string };
 
+// ─── Challenge (очередь зрителей «сыграй против ИИ в эфире») ─────────────
+
+export type ChallengeClient2Server =
+  // зритель встаёт в очередь
+  | { type: "queue"; profile: OnlineProfile }
+  // ведущий эфира регистрируется хостом (key — CHALLENGE_HOST_KEY сервера)
+  | { type: "host"; profile: OnlineProfile; key: string }
+  // хост свободен: дай следующего претендента (ответ — matched либо none)
+  | { type: "next" }
+  | { type: "cancel" };
+
+export type ChallengeServer2Client =
+  // live — подключён ли сейчас ведущий (идёт ли эфир)
+  | { type: "queued"; position: number; waitedSec: number; live: boolean }
+  | { type: "matched"; roomId: string; opponent: OnlineProfile; token: string }
+  // хосту: очередь пуста, продолжай показ
+  | { type: "none" }
+  // хосту: сколько зрителей ждут
+  | { type: "waiting"; count: number }
+  | { type: "error"; reason: string };
+
 // ─── Room (game) ────────────────────────────────────────────────────────
 
 export type RoomClient2Server =

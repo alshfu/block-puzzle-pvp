@@ -60,7 +60,20 @@ class OnlineGameArgs {
   /// (старый сервер / фолбэк deep-link).
   final String? token;
 
-  const OnlineGameArgs({required this.opponent, required this.me, this.token});
+  /// Играть за себя автопилотом (ИИ ведущего эфира против зрителя).
+  final bool autoPilot;
+
+  /// Куда вернуться после матча (маршрут); `null` — обычное меню онлайна.
+  /// Для автопилота возврат происходит сам через несколько секунд.
+  final String? returnTo;
+
+  const OnlineGameArgs({
+    required this.opponent,
+    required this.me,
+    this.token,
+    this.autoPilot = false,
+    this.returnTo,
+  });
 }
 
 /// Представление игрока в состоянии матча (с сервера).
