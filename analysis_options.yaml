@@ -29,6 +29,8 @@ analyzer:
     - ios/**
     - web/**
     - macos/**
+    - windows/**
+    - linux/**
 
 formatter:
   page_width: 80

@@ -1,0 +1,96 @@
+# Сборка десктопных версий (Windows, Linux) — подготовка к Steam.
+#
+# Ничего не публикует: проверяет, что десктопные сборки компилируются, и
+# выкладывает их как артефакты запуска (14 дней) — для ручной проверки и
+# будущей заливки в Steam через SteamPipe. См. STEAM_STRATEGY.md, этап 2.
+#
+# Windows-сборку Flutter можно получить только на Windows, поэтому это
+# единственный способ собрать её без своей Windows-машины.
+#
+# Флаги PARTY_HOST/PARTY_TLS должны совпадать со скриптами build:windows /
+# build:linux в package.json.
+
+name: Desktop builds
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "legacy/**"
+      - "legacy-ts/**"
+      - "server/**"
+      - "party/**"
+      - "tests/**"
+      - "tools/**"
+      - "qa/**"
+      - "web/**"
+      - "android/**"
+      - "ios/**"
+      - "macos/**"
+      - "book/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.3" # синхронно с deploy.yml и локальной средой
+          cache: true
+
+      - run: flutter pub get
+
+      - run: >
+          flutter build windows --release
+          --dart-define=PARTY_HOST=pvp.alshfu.com
+          --dart-define=PARTY_TLS=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockduel-windows-x64
+          path: build/windows/x64/runner/Release
+          retention-days: 14
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # GTK — для самого Flutter; GStreamer — для audioplayers_linux.
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.3"
+          cache: true
+
+      - run: flutter pub get
+
+      - run: >
+          flutter build linux --release
+          --dart-define=PARTY_HOST=pvp.alshfu.com
+          --dart-define=PARTY_TLS=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockduel-linux-x64
+          path: build/linux/x64/release/bundle
+          retention-days: 14

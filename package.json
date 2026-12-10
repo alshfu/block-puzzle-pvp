@@ -15,6 +15,8 @@
     "deploy:flutter": "npm run build:flutter && mkdir -p build/web/book && cp -R book/web/. build/web/book/ && touch build/web/.nojekyll && gh-pages -d build/web --dotfiles -m \"deploy(flutter): $(date -u +%FT%TZ)\"",
     "deploy:rules": "firebase deploy --only firestore:rules --project blockduel-web",
     "build:macos": "flutter build macos --release --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
+    "build:windows": "flutter build windows --release --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
+    "build:linux": "flutter build linux --release --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
     "run:macos:prod": "flutter run -d macos --dart-define=PARTY_HOST=pvp.alshfu.com --dart-define=PARTY_TLS=true",
     "server:dev": "tsx server/index.ts",
     "server:start": "tsx server/index.ts",

@@ -8,7 +8,7 @@
 
 ## Текущий статус
 
-- **Основное приложение — Dart + Flutter** (миграция с TS/React завершена, фазы 0–8 в `MIGRATION_FLUTTER.md` закрыты). Flutter-проект живёт в **корне** репозитория (`lib/`, `test/`, `web/`, `pubspec.yaml`, `android/`, `ios/`, `macos/`, `integration_test/`, `assets/`). Версия `2.0.0+1`, Flutter 3.47 / Riverpod 3.3 / Flame 1.37. IDE — **IntelliJ IDEA Ultimate**.
+- **Основное приложение — Dart + Flutter** (миграция с TS/React завершена, фазы 0–8 в `MIGRATION_FLUTTER.md` закрыты). Flutter-проект живёт в **корне** репозитория (`lib/`, `test/`, `web/`, `pubspec.yaml`, `android/`, `ios/`, `macos/`, `windows/`, `linux/`, `integration_test/`, `assets/`). Версия `2.0.0+1`, Flutter 3.47 / Riverpod 3.3 / Flame 1.37. IDE — **IntelliJ IDEA Ultimate**.
 - **Прод переключён на Flutter Web (cut-over 2026-06-10):** GitHub Pages отдаёт сборку `npm run deploy:flutter`. Откат на TS-сборку — `npm run deploy` (см. `DEPLOY.md`).
 - **Старый TS/React-фронт** — в `legacy-ts/` (бывший `src/`), ретайрнут как UI, **но `legacy-ts/core` остаётся живой зависимостью Node-сервера** `server/` (прод-бэкенд PvP на VPS).
 - Фазы 1–4 ТЗ реализованы (Фазы 5–11 — режимы-платформа, Силуэты, монетизация, rollout — закрыты локально): ядро, UI, vs Bot (3 уровня), Hot-seat, онлайн PvP, прогрессия, магазин, ~120 ачивок. В работе — macOS-сборка (auth ждёт значений из Firebase Console, см. `MACOS_AUTH_SETUP.md`); релиз v2.0.0 отложен.
@@ -42,6 +42,8 @@ npm run build:flutter          # release-сборка Web (PARTY_HOST=pvp.alshfu
 npm run deploy:flutter         # build + gh-pages → прод Pages (~30 сек)
 npm run build:macos            # release-сборка macOS
 npm run run:macos:prod         # flutter run -d macos с прод PARTY_HOST
+npm run build:windows          # release-сборка Windows (только на Windows; в CI — desktop-build.yml)
+npm run build:linux            # release-сборка Linux (только на Linux; в CI — desktop-build.yml)
 npm run deploy:rules           # firebase deploy --only firestore:rules
 
 # Legacy-TS ядро + сервер
@@ -77,7 +79,7 @@ Model: игровое ядро (lib/core/, pure Dart) + репозитории (
 
 ## Деплой
 
-- **Frontend** — GitHub Pages, ветка `gh-pages`, **Flutter Web**. **Автодеплой через GitHub Actions** (включён 2026-06-10, репо публичный → Actions бесплатны): push в `main` → `.github/workflows/deploy.yml` (analyze + test + build web + публикация в `gh-pages`); правки только доков/legacy/server деплой не триггерят (`paths-ignore`). Ручной деплой `npm run deploy:flutter` остаётся как запасной путь.
+- **Frontend** — GitHub Pages, ветка `gh-pages`, **Flutter Web**. **Автодеплой через GitHub Actions** (включён 2026-06-10, репо публичный → Actions бесплатны): push в `main` → `.github/workflows/deploy.yml` (analyze + test + build web + публикация в `gh-pages`); правки только доков/legacy/server деплой не триггерят (`paths-ignore`). Ручной деплой `npm run deploy:flutter` остаётся как запасной путь. Ещё два workflow ничего не деплоят: `server-tests.yml` (typecheck + Vitest при правках `server/`, `legacy-ts/`, `tests/`) и `desktop-build.yml` (сборки Windows/Linux артефактами — подготовка к Steam, см. `STEAM_STRATEGY.md`).
 - **Backend (PvP)** — VPS `pvp.alshfu.com`, Ubuntu 24.04, systemd unit `blockduel-pvp.service`, nginx + Let's Encrypt. Flutter-клиент получает адрес через `--dart-define=PARTY_HOST/PARTY_TLS` (зашиты в npm-скрипты); TS-клиент — через `VITE_PARTY_HOST` в `.env.local` (gitignored). После правок `server/*.ts` нужен `git pull && systemctl restart blockduel-pvp` на VPS (делает пользователь).
 - Подробности — в `DEPLOY.md` (включая post-cutover hardening: `REQUIRE_ROOM_TOKEN=1`, `ALLOWED_ORIGINS`).
 
