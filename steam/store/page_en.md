@@ -63,11 +63,8 @@ result you see is the result that happened.
 ## Tags (in priority order)
 
 Puzzle, PvP, Turn-Based Strategy, Multiplayer, Competitive, Casual,
-Online Co-Op (do not use), Local Multiplayer, Board Game, Strategy, Minimalist,
-Free to Play, 2D, Singleplayer, Colorful, Family Friendly, Relaxing, Tactical
-
-(Remove "Online Co-Op" before submitting — listed only as a reminder that the
-co-op mode is not part of the 1.0 release.)
+Local Multiplayer, Board Game, Strategy, Minimalist, Free to Play, 2D,
+Singleplayer, Colorful, Family Friendly, Relaxing, Tactical
 
 ## Genres / categories
 
