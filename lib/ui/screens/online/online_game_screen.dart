@@ -502,7 +502,8 @@ class _TopBar extends StatelessWidget {
           onTap: onMenu,
         ),
         const Spacer(),
-        if (reconnecting)
+        // Индикатор и подпись — только пока соединение потеряно.
+        if (reconnecting) ...[
           SizedBox(
             width: 12,
             height: 12,
@@ -511,11 +512,12 @@ class _TopBar extends StatelessWidget {
               color: theme.muted,
             ),
           ),
-        const SizedBox(width: 8),
-        Text(
-          'Переподключение…',
-          style: TextStyle(color: theme.muted, fontSize: 12),
-        ),
+          const SizedBox(width: 8),
+          Text(
+            'Переподключение…',
+            style: TextStyle(color: theme.muted, fontSize: 12),
+          ),
+        ],
         if (onResign != null) ...[
           const SizedBox(width: 8),
           _Chip(

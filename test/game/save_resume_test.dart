@@ -10,6 +10,7 @@ import 'package:block_duel/core/core.dart';
 import 'package:block_duel/game/game_notifier.dart';
 import 'package:block_duel/game/match_config.dart';
 import 'package:block_duel/game/saved_game.dart';
+import 'package:block_duel/game/saved_game_store.dart';
 import 'package:block_duel/storage/prefs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,26 +143,84 @@ void main() {
       botRngState: 424242,
       forceRngState: 999999,
     );
-    final back = SavedGame.fromJson(
-      Map<String, dynamic>.from(saved.toJson()),
-    );
+    final back = SavedGame.fromJson(Map<String, dynamic>.from(saved.toJson()));
     expect(back.botRngState, 424242);
     expect(back.forceRngState, 999999);
   });
 
-  test('SavedGame: старый снимок без RNG-полей → null (обратная совместимость)', () {
-    final legacy = {
-      'mode': 'bot',
-      'botLevel': 'medium',
-      'seed': 1,
-      'board': '.' * 81,
-      'players': const [],
-      'bags': const [],
-      'current': 0,
-      'round': 1,
-    };
-    final s = SavedGame.fromJson(legacy);
-    expect(s.botRngState, isNull);
-    expect(s.forceRngState, isNull);
+  test(
+    'SavedGame: старый снимок без RNG-полей → null (обратная совместимость)',
+    () {
+      final legacy = {
+        'mode': 'bot',
+        'botLevel': 'medium',
+        'seed': 1,
+        'board': '.' * 81,
+        'players': const [],
+        'bags': const [],
+        'current': 0,
+        'round': 1,
+      };
+      final s = SavedGame.fromJson(legacy);
+      expect(s.botRngState, isNull);
+      expect(s.forceRngState, isNull);
+    },
+  );
+
+  test(
+    'resume сохраняет правила: партия без таймера не становится блицем',
+    () async {
+      final c = await _container();
+      final rules = defaultConfig.copyWith(
+        turnTimerEnabled: false,
+        rotationEnabled: false,
+        handSize: 2,
+      );
+      final config = MatchConfig(
+        mode: MatchMode.bot,
+        seed: 777,
+        botLevel: BotLevel.hard,
+        cfg: rules,
+      );
+      final vm = c.read(gameProvider(config).notifier);
+      final firstId = c.read(gameProvider(config)).players[0].hand.first.id;
+      vm.selectPiece(firstId);
+      vm.placeAt(0, 0);
+
+      // Экран продолжения собирает конфиг из сохранёнки (как GameScreen).
+      final saved = c.read(savedGameStoreProvider).load()!;
+      expect(saved.botLevel, BotLevel.hard);
+      final restoredRules = saved.ruleConfig;
+      expect(restoredRules.turnTimerEnabled, isFalse);
+      expect(restoredRules.rotationEnabled, isFalse);
+      expect(restoredRules.handSize, 2);
+
+      final resumeCfg = MatchConfig(
+        mode: MatchMode.bot,
+        seed: 777,
+        resume: true,
+        botLevel: saved.botLevel,
+        cfg: restoredRules,
+      );
+      final restored = c.read(gameProvider(resumeCfg));
+      expect(restored.turnLimit.isFinite, isFalse, reason: 'таймер выключен');
+      expect(restored.cfg.turnTimerEnabled, isFalse);
+    },
+  );
+
+  test('SavedGame: старый снимок без правил → defaultConfig', () {
+    const saved = SavedGame(
+      mode: MatchMode.hotseat,
+      botLevel: BotLevel.medium,
+      seed: 1,
+      board: '',
+      players: [],
+      bags: [],
+      current: 0,
+      round: 0,
+    );
+    final back = SavedGame.fromJson(saved.toJson());
+    expect(back.rules, isNull);
+    expect(identical(back.ruleConfig, defaultConfig), isTrue);
   });
 }

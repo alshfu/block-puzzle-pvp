@@ -32,6 +32,7 @@ import '../../feedback/rating_controller.dart';
 import '../../game/game_notifier.dart';
 import '../../game/game_state.dart';
 import '../../game/match_config.dart';
+import '../../game/saved_game_store.dart';
 import '../../pilot/developer.dart';
 import '../../profile/profile_controller.dart';
 import '../../profile/xp_formula.dart';
@@ -243,6 +244,9 @@ class _GameScreenState extends ConsumerState<GameScreen>
     final k = event.logicalKey;
     final vm = ref.read(gameProvider(_config).notifier);
     final state = ref.read(gameProvider(_config));
+    // На паузе доска заморожена: клавиши не обрабатываем (иначе фигуру можно
+    // выбрать/повернуть/поставить под оверлеем); фокус остаётся кнопкам паузы.
+    if (state.paused) return KeyEventResult.ignored;
     final hand = state.currentPlayer.hand;
     final canControl = !state.gameOver && !_config.isBot(state.current);
 
@@ -355,7 +359,18 @@ class _GameScreenState extends ConsumerState<GameScreen>
     final mode = MatchConfig.modeFromString(widget.modeRaw);
     if (widget.resumeSeed != null) {
       // Продолжение: тот же seed + флаг resume (ViewModel восстановит снимок).
-      _config = MatchConfig(mode: mode, seed: widget.resumeSeed!, resume: true);
+      // Правила и уровень бота берём из сохранёнки: иначе партия без таймера
+      // (или с другими правилами) после возврата шла бы по `defaultConfig`,
+      // то есть «на время».
+      final saved = ref.read(savedGameStoreProvider).load();
+      final match = saved != null && saved.seed == widget.resumeSeed;
+      _config = MatchConfig(
+        mode: mode,
+        seed: widget.resumeSeed!,
+        resume: true,
+        botLevel: match ? saved.botLevel : BotLevel.medium,
+        cfg: match ? saved.ruleConfig : defaultConfig,
+      );
     } else {
       // Новая игра: seed берётся во View (ядро остаётся детерминированным).
       // Уровень бота и правила приходят из SetupScreen (или дефолт).
@@ -596,6 +611,18 @@ class _GameScreenState extends ConsumerState<GameScreen>
                   builder: (context, constraints) {
                     // Широкий экран: поле слева, обвязка панелью справа.
                     final wide = constraints.maxWidth >= _gameSideBySideWidth;
+                    // Место под таймер держим всю партию с включённым блицем:
+                    // на ходу бота он скрыт, но высоту сохраняет — доска не
+                    // прыгает по вертикали при смене хода.
+                    final timerOn =
+                        state.turnLimit.isFinite && state.turnLimit > 0;
+                    final timer = Visibility(
+                      visible: humanTurn,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: TurnTimer(state: state, theme: theme),
+                    );
                     final board = BoardView(
                       state: state,
                       theme: theme,
@@ -701,9 +728,9 @@ class _GameScreenState extends ConsumerState<GameScreen>
                                         topBar,
                                         const SizedBox(height: 10),
                                         scoreboard,
-                                        if (humanTurn) ...[
+                                        if (timerOn) ...[
                                           const SizedBox(height: 10),
-                                          TurnTimer(state: state, theme: theme),
+                                          timer,
                                         ],
                                         const SizedBox(height: 12),
                                         ...panel,
@@ -733,9 +760,9 @@ class _GameScreenState extends ConsumerState<GameScreen>
                                 topBar,
                                 const SizedBox(height: 10),
                                 scoreboard,
-                                if (humanTurn) ...[
+                                if (timerOn) ...[
                                   const SizedBox(height: 10),
-                                  TurnTimer(state: state, theme: theme),
+                                  timer,
                                 ],
                                 const SizedBox(height: 12),
                                 board,
@@ -1256,161 +1283,165 @@ class _GameOverOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: Colors.black.withValues(alpha: 0.6),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: theme.panel,
-            borderRadius: BorderRadius.circular(theme.cardRadius),
-            border: Border.all(color: theme.line),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                blurRadius: 32,
-                offset: const Offset(0, 12),
-              ),
-            ],
+      // Карточка не шире 380 и прокручивается, если не влезает по высоте
+      // (короткое окно / длинный список новых ачивок).
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: _card(),
+            ),
           ),
-          child: Column(
+        ),
+      ),
+    );
+  }
+
+  /// Карточка результата: маскот, итог, разбивка, награды, ачивки, кнопки.
+  Widget _card() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: theme.panel,
+        borderRadius: BorderRadius.circular(theme.cardRadius),
+        border: Border.all(color: theme.line),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 32,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Mascot(themeId: themeId, size: 96),
+          const SizedBox(height: 8),
+          Text(
+            solo
+                ? 'Игра окончена'
+                : (winnerName == null ? 'Ничья' : 'Победил $winnerName'),
+            style: TextStyle(
+              color: theme.ink,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              fontFamily: theme.fontDisplay,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            solo ? 'счёт ${scores[0]}' : 'счёт ${scores[0]} : ${scores[1]}',
+            style: TextStyle(
+              color: theme.muted,
+              fontSize: 15,
+              fontFamily: theme.fontMono,
+            ),
+          ),
+          // Разбивка очков игрока 0 за матч (база / бонусы / perfect).
+          if (baseGain + bonusGain + perfectGain > 0) ...[
+            const SizedBox(height: 10),
+            _ScoreBreakdownBlock(
+              theme: theme,
+              base: baseGain,
+              bonus: bonusGain,
+              perfect: perfectGain,
+            ),
+          ],
+          const SizedBox(height: 10),
+          // Награды за матч (ТЗ §8.1): XP + монеты.
+          Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Mascot(themeId: themeId, size: 96),
-              const SizedBox(height: 8),
               Text(
-                solo
-                    ? 'Игра окончена'
-                    : (winnerName == null ? 'Ничья' : 'Победил $winnerName'),
+                '+$gainedXp XP',
                 style: TextStyle(
-                  color: theme.ink,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: theme.fontDisplay,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                solo ? 'счёт ${scores[0]}' : 'счёт ${scores[0]} : ${scores[1]}',
-                style: TextStyle(
-                  color: theme.muted,
-                  fontSize: 15,
+                  color: theme.good,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                   fontFamily: theme.fontMono,
                 ),
               ),
-              // Разбивка очков игрока 0 за матч (база / бонусы / perfect).
-              if (baseGain + bonusGain + perfectGain > 0) ...[
-                const SizedBox(height: 10),
-                _ScoreBreakdownBlock(
-                  theme: theme,
-                  base: baseGain,
-                  bonus: bonusGain,
-                  perfect: perfectGain,
+              const SizedBox(width: 14),
+              Icon(Icons.monetization_on_outlined, size: 16, color: theme.good),
+              const SizedBox(width: 4),
+              Text(
+                '+$gainedCoins',
+                style: TextStyle(
+                  color: theme.good,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: theme.fontMono,
                 ),
-              ],
-              const SizedBox(height: 10),
-              // Награды за матч (ТЗ §8.1): XP + монеты.
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '+$gainedXp XP',
-                    style: TextStyle(
-                      color: theme.good,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: theme.fontMono,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Icon(
-                    Icons.monetization_on_outlined,
-                    size: 16,
-                    color: theme.good,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '+$gainedCoins',
-                    style: TextStyle(
-                      color: theme.good,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: theme.fontMono,
-                    ),
-                  ),
-                ],
-              ),
-              // Баннер серии побед (от 2 подряд).
-              if (winStreak >= 2) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.p0.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(theme.btnRadius),
-                    border: Border.all(color: theme.p0),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.local_fire_department,
-                        size: 16,
-                        color: theme.p0,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Серия побед ×$winStreak',
-                        style: TextStyle(
-                          color: theme.p0,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              // Разблокированные за матч ачивки.
-              if (achievements.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'Новые ачивки',
-                  style: TextStyle(color: theme.muted, fontSize: 11),
-                ),
-                const SizedBox(height: 4),
-                for (final a in achievements)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 1),
-                    child: Text(
-                      '${a.icon} ${a.title}',
-                      style: TextStyle(color: theme.ink, fontSize: 13),
-                    ),
-                  ),
-              ],
-              const SizedBox(height: 20),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _IconButton(
-                    theme: theme,
-                    icon: Icons.arrow_back,
-                    label: 'Меню',
-                    onTap: onMenu,
-                  ),
-                  const SizedBox(width: 12),
-                  _IconButton(
-                    theme: theme,
-                    icon: Icons.refresh,
-                    label: 'Реванш',
-                    onTap: onNewGame,
-                  ),
-                ],
               ),
             ],
           ),
-        ),
+          // Баннер серии побед (от 2 подряд).
+          if (winStreak >= 2) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: theme.p0.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(theme.btnRadius),
+                border: Border.all(color: theme.p0),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.local_fire_department, size: 16, color: theme.p0),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Серия побед ×$winStreak',
+                    style: TextStyle(
+                      color: theme.p0,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          // Разблокированные за матч ачивки.
+          if (achievements.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Новые ачивки',
+              style: TextStyle(color: theme.muted, fontSize: 11),
+            ),
+            const SizedBox(height: 4),
+            for (final a in achievements)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1),
+                child: Text(
+                  '${a.icon} ${a.title}',
+                  style: TextStyle(color: theme.ink, fontSize: 13),
+                ),
+              ),
+          ],
+          const SizedBox(height: 20),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _IconButton(
+                theme: theme,
+                icon: Icons.arrow_back,
+                label: 'Меню',
+                onTap: onMenu,
+              ),
+              const SizedBox(width: 12),
+              _IconButton(
+                theme: theme,
+                icon: Icons.refresh,
+                label: 'Реванш',
+                onTap: onNewGame,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

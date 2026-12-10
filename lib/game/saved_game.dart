@@ -109,6 +109,79 @@ class SavedPlayer {
   );
 }
 
+/// Настраиваемые пользователем правила партии (подмножество [RuleConfig],
+/// которое меняет SetupScreen). Остальные поля правил — всегда из
+/// `defaultConfig`, поэтому в сохранёнку не пишутся.
+class SavedRules {
+  /// Разрешены ли повороты.
+  final bool rotationEnabled;
+
+  /// Разрешены ли отражения.
+  final bool flipEnabled;
+
+  /// Размер руки.
+  final int handSize;
+
+  /// Включён ли blitz-таймер хода.
+  final bool turnTimerEnabled;
+
+  /// Стартовое время хода (секунды).
+  final double turnTimeStart;
+
+  /// Минимальное время хода (секунды).
+  final double turnTimeMin;
+
+  /// Создаёт снимок правил.
+  const SavedRules({
+    required this.rotationEnabled,
+    required this.flipEnabled,
+    required this.handSize,
+    required this.turnTimerEnabled,
+    required this.turnTimeStart,
+    required this.turnTimeMin,
+  });
+
+  /// Снимает настраиваемые поля из [cfg].
+  factory SavedRules.of(RuleConfig cfg) => SavedRules(
+    rotationEnabled: cfg.rotationEnabled,
+    flipEnabled: cfg.flipEnabled,
+    handSize: cfg.handSize,
+    turnTimerEnabled: cfg.turnTimerEnabled,
+    turnTimeStart: cfg.turnTimeStart,
+    turnTimeMin: cfg.turnTimeMin,
+  );
+
+  /// Накладывает сохранённые поля на [base].
+  RuleConfig applyTo(RuleConfig base) => base.copyWith(
+    rotationEnabled: rotationEnabled,
+    flipEnabled: flipEnabled,
+    handSize: handSize,
+    turnTimerEnabled: turnTimerEnabled,
+    turnTimeStart: turnTimeStart,
+    turnTimeMin: turnTimeMin,
+  );
+
+  /// Сериализация в JSON.
+  Map<String, dynamic> toJson() => {
+    'rot': rotationEnabled,
+    'flip': flipEnabled,
+    'hand': handSize,
+    'timer': turnTimerEnabled,
+    'tStart': turnTimeStart,
+    'tMin': turnTimeMin,
+  };
+
+  /// Десериализация из JSON.
+  factory SavedRules.fromJson(Map<String, dynamic> json) => SavedRules(
+    rotationEnabled: json['rot'] as bool,
+    flipEnabled: json['flip'] as bool,
+    handSize: json['hand'] as int,
+    turnTimerEnabled: json['timer'] as bool,
+    turnTimeStart: (json['tStart'] as num).toDouble(),
+    turnTimeMin: (json['tMin'] as num).toDouble(),
+  );
+}
+
 /// Полный снимок партии для сохранения/продолжения.
 class SavedGame {
   /// Режим партии.
@@ -143,6 +216,15 @@ class SavedGame {
   /// Внутреннее состояние PRNG force-place на момент снимка. См. [botRngState].
   final int? forceRngState;
 
+  /// Правила партии, выбранные на SetupScreen (повороты/отражения/размер
+  /// руки/блиц). Без них resume шёл бы по `defaultConfig` — партия без таймера
+  /// после возврата становилась бы «на время». Null — старые сохранёнки.
+  final SavedRules? rules;
+
+  /// Правила для продолжения партии: сохранённые поверх `defaultConfig`, либо
+  /// `defaultConfig` для старых сохранёнок (прежнее поведение).
+  RuleConfig get ruleConfig => rules?.applyTo(defaultConfig) ?? defaultConfig;
+
   /// Создаёт снимок партии.
   const SavedGame({
     required this.mode,
@@ -155,6 +237,7 @@ class SavedGame {
     required this.round,
     this.botRngState,
     this.forceRngState,
+    this.rules,
   });
 
   /// JSON-представление.
@@ -169,6 +252,7 @@ class SavedGame {
     'round': round,
     if (botRngState != null) 'botRng': botRngState,
     if (forceRngState != null) 'forceRng': forceRngState,
+    if (rules != null) 'rules': rules!.toJson(),
   };
 
   /// Восстанавливает из JSON.
@@ -189,6 +273,9 @@ class SavedGame {
     round: json['round'] as int,
     botRngState: (json['botRng'] as num?)?.toInt(),
     forceRngState: (json['forceRng'] as num?)?.toInt(),
+    rules: json['rules'] is Map
+        ? SavedRules.fromJson((json['rules'] as Map).cast<String, dynamic>())
+        : null,
   );
 }
 
@@ -220,7 +307,9 @@ Board decodeBoard(String encoded) {
     if (ch == '.') continue;
     final owner = int.tryParse(ch);
     if (owner == null) {
-      throw FormatException('decodeBoard: недопустимый символ «$ch» на позиции $i');
+      throw FormatException(
+        'decodeBoard: недопустимый символ «$ch» на позиции $i',
+      );
     }
     board[i ~/ boardSize][i % boardSize] = Cell(filled: true, owner: owner);
   }

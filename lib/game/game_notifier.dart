@@ -431,6 +431,7 @@ class GameNotifier extends Notifier<GameState> {
     round: state.round,
     botRngState: _botRng.state,
     forceRngState: _forceRng.state,
+    rules: SavedRules.of(config.cfg),
   );
 
   /// Авто-сохранение после хода: пишем снимок (или удаляем сохранёнку по

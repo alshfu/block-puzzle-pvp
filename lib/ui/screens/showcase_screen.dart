@@ -267,7 +267,8 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                     children: [
                       _LiveHeader(
                         tokens: tokens,
-                        recording: _streaming || _recording,
+                        streaming: _streaming,
+                        recording: _recording,
                       ),
                       const SizedBox(height: 10),
                       Scoreboard(state: state, theme: tokens, solo: false),
@@ -353,9 +354,18 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
 /// «Эфирная» шапка: пульсирующий индикатор LIVE/REC + название.
 class _LiveHeader extends StatefulWidget {
   final BlockDuelTheme tokens;
+
+  /// Идёт прямой эфир (подпись «LIVE»).
+  final bool streaming;
+
+  /// Идёт запись клипа (подпись «REC»).
   final bool recording;
 
-  const _LiveHeader({required this.tokens, required this.recording});
+  const _LiveHeader({
+    required this.tokens,
+    required this.streaming,
+    required this.recording,
+  });
 
   @override
   State<_LiveHeader> createState() => _LiveHeaderState();
@@ -377,20 +387,27 @@ class _LiveHeaderState extends State<_LiveHeader>
   @override
   Widget build(BuildContext context) {
     final t = widget.tokens;
-    final label = widget.recording ? 'REC' : 'LIVE';
+    // «LIVE» — только при реальном эфире, «REC» — при записи клипа; в покое
+    // честное «ДЕМО» приглушённым цветом без пульсации.
+    final active = widget.streaming || widget.recording;
+    final label = widget.streaming
+        ? 'LIVE'
+        : (widget.recording ? 'REC' : 'ДЕМО');
+    final color = active ? t.bad : t.muted;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         FadeTransition(
-          opacity: _pulse,
+          opacity: active ? _pulse : const AlwaysStoppedAnimation(1),
           child: Container(
             width: 11,
             height: 11,
             decoration: BoxDecoration(
-              color: t.bad,
+              color: color,
               shape: BoxShape.circle,
               boxShadow: [
-                BoxShadow(color: t.bad.withValues(alpha: 0.7), blurRadius: 8),
+                if (active)
+                  BoxShadow(color: t.bad.withValues(alpha: 0.7), blurRadius: 8),
               ],
             ),
           ),
@@ -399,7 +416,7 @@ class _LiveHeaderState extends State<_LiveHeader>
         Text(
           label,
           style: TextStyle(
-            color: t.bad,
+            color: color,
             fontSize: 15,
             fontWeight: FontWeight.w900,
             letterSpacing: 1.5,
