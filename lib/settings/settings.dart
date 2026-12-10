@@ -44,6 +44,9 @@ class Settings {
   /// используется).
   final bool fullscreen;
 
+  /// Язык интерфейса: `system` (как в системе), `ru` или `en`.
+  final String language;
+
   /// Использовать бонусный «зеркальный набор» фигур (ROADMAP § 8.5). Действует
   /// только если набор разблокирован (100-й уровень); применяется в режимах
   /// платформы (например, поле 10×20).
@@ -89,6 +92,7 @@ class Settings {
     this.mascotsEnabled = true,
     this.ghostEnabled = true,
     this.fullscreen = false,
+    this.language = 'system',
     this.mirrorPiecesEnabled = false,
     this.accessibilityNeutralSkins = false,
     this.vibration = VibrationMode.light,
@@ -134,6 +138,7 @@ class Settings {
     bool? mascotsEnabled,
     bool? ghostEnabled,
     bool? fullscreen,
+    String? language,
     bool? mirrorPiecesEnabled,
     bool? accessibilityNeutralSkins,
     VibrationMode? vibration,
@@ -154,6 +159,7 @@ class Settings {
     mascotsEnabled: mascotsEnabled ?? this.mascotsEnabled,
     ghostEnabled: ghostEnabled ?? this.ghostEnabled,
     fullscreen: fullscreen ?? this.fullscreen,
+    language: language ?? this.language,
     mirrorPiecesEnabled: mirrorPiecesEnabled ?? this.mirrorPiecesEnabled,
     accessibilityNeutralSkins:
         accessibilityNeutralSkins ?? this.accessibilityNeutralSkins,
@@ -178,6 +184,7 @@ class Settings {
     'mascotsEnabled': mascotsEnabled,
     'ghostEnabled': ghostEnabled,
     'fullscreen': fullscreen,
+    'language': language,
     'mirrorPiecesEnabled': mirrorPiecesEnabled,
     'accessibilityNeutralSkins': accessibilityNeutralSkins,
     'vibration': vibration.name,
@@ -203,6 +210,7 @@ class Settings {
       mascotsEnabled: json['mascotsEnabled'] as bool? ?? d.mascotsEnabled,
       ghostEnabled: json['ghostEnabled'] as bool? ?? d.ghostEnabled,
       fullscreen: json['fullscreen'] as bool? ?? d.fullscreen,
+      language: json['language'] as String? ?? d.language,
       mirrorPiecesEnabled:
           json['mirrorPiecesEnabled'] as bool? ?? d.mirrorPiecesEnabled,
       accessibilityNeutralSkins:

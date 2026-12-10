@@ -11,10 +11,12 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'audio/music_service.dart';
 import 'auth/sync_controller.dart';
+import 'l10n/tr.dart';
 import 'platform/window_service.dart';
 import 'settings/settings_controller.dart';
 import 'ui/design_tokens.dart';
@@ -52,9 +54,24 @@ class BlockDuelApp extends ConsumerWidget {
     );
     final window = ref.read(windowServiceProvider);
     window.setFullscreen(fullscreen);
+    // Язык: настройка (`system`/`ru`/`en`) + язык системы. Глобальная
+    // переменная нужна `tr()` в коде без контекста; смена языка меняет ключ
+    // приложения, поэтому всё дерево перестраивается с новыми строками.
+    final languageSetting = ref.watch(
+      settingsControllerProvider.select((s) => s.language),
+    );
+    final language = resolveLanguage(
+      languageSetting,
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode,
+    );
+    currentLanguage = language;
     return MaterialApp.router(
+      key: ValueKey(language),
       title: 'BlockDuel 9×9',
       debugShowCheckedModeBanner: false,
+      locale: Locale(language.name),
+      supportedLocales: const [Locale('en'), Locale('ru')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildThemeData(tokens),
       routerConfig: appRouter,
       builder: (context, child) => window.supported

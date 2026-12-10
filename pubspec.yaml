@@ -74,6 +74,8 @@ dependencies:
   cloud_firestore: ^6.5.0
   google_sign_in: ^7.2.0
   window_manager: ^0.5.1
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:

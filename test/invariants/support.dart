@@ -33,7 +33,7 @@ import '../online/fake_transport.dart';
 
 /// Настройки для тестов: без музыки и без декоративных анимаций фона.
 const String quietSettings =
-    '{"soundOn":false,"musicOn":false,"reduceMotion":true}';
+    '{"soundOn":false,"musicOn":false,"reduceMotion":true,"language":"ru"}';
 
 /// Контейнер провайдеров с чистым (или заданным) хранилищем.
 Future<ProviderContainer> makeContainer([
