@@ -3,15 +3,25 @@
 /// За что отвечает файл:
 ///   Лёгкая Flame-игра, рисующая поле: занятые клетки в цвете игрока, пустые
 ///   клетки с сеткой и полупрозрачный «призрак» выбранной фигуры под курсором.
-///   Данные ([BoardRender]) приходят снаружи из View и обновляются на каждый
-///   кадр — сам по себе движок состояния игры не держит (это дело ViewModel).
+///   Данные ([BoardRender]) приходят снаружи из View через [BoardGame.show] —
+///   сам по себе движок состояния игры не держит (это дело ViewModel).
+///
+/// Расход в простое:
+///   доска статична между ходами, поэтому игровой цикл Flame остановлен
+///   (`paused`), а кадр перерисовывается только когда [BoardGame.show] получил
+///   данные, отличающиеся от показанных ([BoardRender.sameAs]). Раньше цикл
+///   крутился 60 раз в секунду впустую — заметно для батареи Steam Deck.
+///
+/// Ключевые элементы:
+///   [BoardRender]        — что рисовать; [BoardRender.sameAs] — сравнение кадров.
+///   [BoardGame.show]     — подать данные и перерисовать при изменении.
+///   [BoardGame.repaints] — счётчик перерисовок по данным (для тестов).
 ///
 /// Соответствие TS: `components/Board.tsx` (DOM-grid → Flame Canvas, как в
 /// MIGRATION_FLUTTER §6.2).
 library;
 
 import 'package:block_duel/core/core.dart';
-import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
@@ -51,26 +61,73 @@ class BoardRender {
     this.skin = SkinStyle.plain,
     this.hintCells = const [],
   });
+
+  /// Даёт ли [other] тот же кадр. Доска сравнивается по ссылке: ViewModel
+  /// отдаёт новую копию на каждом изменении и ту же — между изменениями.
+  bool sameAs(BoardRender other) =>
+      identical(board, other.board) &&
+      previewValid == other.previewValid &&
+      skin == other.skin &&
+      identical(theme, other.theme) &&
+      _sameCoords(preview, other.preview) &&
+      _sameCoords(clearPreview, other.clearPreview) &&
+      _sameCoords(hintCells, other.hintCells);
+
+  static bool _sameCoords(List<Coord> a, List<Coord> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].r != b[i].r || a[i].c != b[i].c) return false;
+    }
+    return true;
+  }
 }
 
 /// Flame-игра доски. Хранит лишь ссылку на актуальные [data]; всю отрисовку
-/// выполняет единственный [_BoardComponent].
+/// выполняет [_BoardPainter]. Игровой цикл остановлен: кадр рисуется по
+/// запросу из [show].
 class BoardGame extends FlameGame {
-  /// Текущие данные отрисовки (обновляются View).
+  /// Создаёт доску с остановленным игровым циклом (см. шапку файла).
+  BoardGame() {
+    paused = true;
+  }
+
+  /// Текущие данные отрисовки (обновляются View через [show]).
   BoardRender? data;
+
+  /// Сколько раз данные менялись и кадр запрашивался заново (для тестов).
+  int repaints = 0;
+
+  late final _BoardPainter _painter = _BoardPainter(this);
+
+  /// Подаёт данные кадра; перерисовывает, только если они изменились.
+  void show(BoardRender next) {
+    final prev = data;
+    if (prev != null && prev.sameAs(next)) return;
+    data = next;
+    repaints++;
+    // Цикл остановлен — шагаем один кадр вручную (помечает холст «грязным»).
+    // До первой раскладки шагать нечем: первый кадр нарисуется сам.
+    stepEngine();
+  }
 
   @override
   Color backgroundColor() => const Color(0x00000000);
 
   @override
-  Future<void> onLoad() async {
-    add(_BoardComponent());
+  void render(Canvas canvas) {
+    super.render(canvas);
+    _painter.render(canvas);
   }
 }
 
-/// Компонент, рисующий поле целиком (9×9 клеток + призрак).
-class _BoardComponent extends Component with HasGameReference<BoardGame> {
-  @override
+/// Рисует поле целиком (9×9 клеток + призрак).
+class _BoardPainter {
+  /// Игра-владелец (данные и размер холста).
+  final BoardGame game;
+
+  _BoardPainter(this.game);
+
   void render(Canvas canvas) {
     final data = game.data;
     if (data == null) return;

@@ -12,6 +12,7 @@ library;
 
 import 'achievements.dart';
 import 'common.dart';
+import 'game_input.dart';
 import 'menu_setup.dart';
 import 'modes.dart';
 import 'online_ui.dart';
@@ -45,4 +46,5 @@ const List<Map<String, String>> enParts = [
   enTutorialProgression,
   enSettingsMisc,
   enPuzzle,
+  enGameInput,
 ];

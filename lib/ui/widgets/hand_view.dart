@@ -7,15 +7,47 @@
 ///   ходу бота ([interactive] = false) выбор заблокирован. Чистый View поверх
 ///   [MiniPiece]; логики нет.
 ///
+/// Перетаскивание (десктоп):
+///   фигуру можно нажать и потянуть к доске. Рука лишь сообщает о жесте
+///   ([onDragStart]/[onDragUpdate]/[onDragEnd]/[onDragCancel]) и о том, за
+///   какую клетку фигуры её схватили ([grabbedCell]) — чтобы эта клетка осталась
+///   под указателем. Призрак и постановку ведёт экран. Обычный клик (выбрать,
+///   затем клик по доске) работает как раньше.
+///
 /// Соответствие TS: `components/Hand.tsx`.
 library;
 
 import 'package:block_duel/core/core.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 
 import '../../l10n/tr.dart';
 import '../design_tokens.dart';
 import 'mini_piece.dart';
+
+/// Сторона слота руки (логические пиксели).
+const double _slotSide = 84;
+
+/// Размер клетки фигуры в слоте.
+const double _slotCell = 18;
+
+/// Клетка фигуры [cells] (в её ограничивающем прямоугольнике), на которую
+/// пришлась точка [local] слота: фигура нарисована по центру слота клетками
+/// [_slotCell]. Точка мимо фигуры прижимается к ближайшей её строке/столбцу.
+({int r, int c}) grabbedCell(List<Coord> cells, Offset local) {
+  var maxR = 0;
+  var maxC = 0;
+  for (final cell in normalize(cells)) {
+    if (cell.r > maxR) maxR = cell.r;
+    if (cell.c > maxC) maxC = cell.c;
+  }
+  final left = (_slotSide - (maxC + 1) * _slotCell) / 2;
+  final top = (_slotSide - (maxR + 1) * _slotCell) / 2;
+  return (
+    r: ((local.dy - top) / _slotCell).floor().clamp(0, maxR),
+    c: ((local.dx - left) / _slotCell).floor().clamp(0, maxC),
+  );
+}
 
 /// Ряд фигур руки с подсветкой выбранной.
 class HandView extends StatelessWidget {
@@ -44,6 +76,25 @@ class HandView extends StatelessWidget {
   /// Команда поворота выбранной фигуры (повторный тап по выбранной).
   final VoidCallback onRotate;
 
+  /// Игрок потянул фигуру [pieceId] из руки: [grab] — схваченная клетка
+  /// фигуры, [globalPosition] — экранная точка нажатия. `null` —
+  /// перетаскивание выключено.
+  final void Function(
+    String pieceId,
+    ({int r, int c}) grab,
+    Offset globalPosition,
+  )?
+  onDragStart;
+
+  /// Указатель перетаскивания сдвинулся (экранная точка).
+  final void Function(Offset globalPosition)? onDragUpdate;
+
+  /// Фигуру отпустили.
+  final VoidCallback? onDragEnd;
+
+  /// Перетаскивание прервано.
+  final VoidCallback? onDragCancel;
+
   /// Создаёт ряд руки.
   const HandView({
     super.key,
@@ -55,6 +106,10 @@ class HandView extends StatelessWidget {
     required this.onSelect,
     required this.onRotate,
     this.selectedCells,
+    this.onDragStart,
+    this.onDragUpdate,
+    this.onDragEnd,
+    this.onDragCancel,
   });
 
   @override
@@ -83,7 +138,21 @@ class HandView extends StatelessWidget {
                   theme: theme,
                   // Повторный тап по выбранной — поворот; иначе — выбор.
                   onTap: isSel ? onRotate : () => onSelect(piece.id),
-                  child: MiniPiece(cells: cells, owner: owner, cellSize: 18),
+                  onDragStart: onDragStart == null
+                      ? null
+                      : (d) => onDragStart!(
+                          piece.id,
+                          grabbedCell(cells, d.localPosition),
+                          d.globalPosition,
+                        ),
+                  onDragUpdate: onDragUpdate,
+                  onDragEnd: onDragEnd,
+                  onDragCancel: onDragCancel,
+                  child: MiniPiece(
+                    cells: cells,
+                    owner: owner,
+                    cellSize: _slotCell,
+                  ),
                 ),
               );
             },
@@ -100,6 +169,10 @@ class _HandSlot extends StatelessWidget {
   final Color accent;
   final BlockDuelTheme theme;
   final VoidCallback onTap;
+  final void Function(DragStartDetails details)? onDragStart;
+  final void Function(Offset globalPosition)? onDragUpdate;
+  final VoidCallback? onDragEnd;
+  final VoidCallback? onDragCancel;
   final Widget child;
 
   const _HandSlot({
@@ -109,6 +182,10 @@ class _HandSlot extends StatelessWidget {
     required this.theme,
     required this.onTap,
     required this.child,
+    this.onDragStart,
+    this.onDragUpdate,
+    this.onDragEnd,
+    this.onDragCancel,
   });
 
   @override
@@ -156,17 +233,32 @@ class _HandSlot extends StatelessWidget {
                     ? SystemMouseCursors.click
                     : SystemMouseCursors.basic,
                 onTap: interactive ? onTap : null,
-                child: Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: selected ? accent : theme.line,
-                      width: selected ? 2 : 1,
+                // Перетаскивание к доске соревнуется с тапом: без сдвига
+                // побеждает тап (выбор/поворот), со сдвигом — перетаскивание.
+                child: GestureDetector(
+                  // Точка старта — место нажатия (а не точка после «слопа»):
+                  // по ней считается схваченная клетка фигуры.
+                  dragStartBehavior: DragStartBehavior.down,
+                  onPanStart: interactive ? onDragStart : null,
+                  onPanUpdate: interactive && onDragUpdate != null
+                      ? (d) => onDragUpdate!(d.globalPosition)
+                      : null,
+                  onPanEnd: interactive && onDragEnd != null
+                      ? (_) => onDragEnd!()
+                      : null,
+                  onPanCancel: interactive ? onDragCancel : null,
+                  child: Container(
+                    width: _slotSide,
+                    height: _slotSide,
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      border: Border.all(
+                        color: selected ? accent : theme.line,
+                        width: selected ? 2 : 1,
+                      ),
                     ),
+                    child: Center(child: child),
                   ),
-                  child: Center(child: child),
                 ),
               ),
             ),

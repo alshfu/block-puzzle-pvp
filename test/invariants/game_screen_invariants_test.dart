@@ -176,6 +176,7 @@ void main() {
     await tester.pump();
     expect(_state(tester).paused, isTrue);
     final frozen = fingerprint(_state(tester));
+    final frozenGameplay = gameplayFingerprint(_state(tester));
 
     for (final key in [
       LogicalKeyboardKey.digit2,
@@ -188,7 +189,9 @@ void main() {
       LogicalKeyboardKey.enter,
       LogicalKeyboardKey.space,
       LogicalKeyboardKey.numpadEnter,
-      LogicalKeyboardKey.escape,
+      LogicalKeyboardKey.tab,
+      LogicalKeyboardKey.keyF,
+      LogicalKeyboardKey.keyW,
     ]) {
       await tester.sendKeyEvent(key);
       await tester.pump(const Duration(seconds: 2));
@@ -198,6 +201,13 @@ void main() {
         reason: 'клавиша ${key.debugName} изменила партию на паузе',
       );
     }
+    // Esc на паузе — «продолжить» (десктопная привычка): сама партия при этом
+    // не меняется, снимается только пауза.
+    expect(_state(tester).paused, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(_state(tester).paused, isFalse, reason: 'Esc снимает паузу');
+    expect(gameplayFingerprint(_state(tester)), frozenGameplay);
     await disposeApp(tester);
   });
 

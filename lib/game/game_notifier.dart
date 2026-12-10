@@ -20,9 +20,16 @@
 ///
 /// Таймеры:
 ///   `_botTimer`    — отложенный ход бота (читаемая пауза);
-///   `_blitzTicker` — периодический отсчёт времени хода человека (100 мс);
+///   `_blitzTicker` — периодический опрос времени хода человека (100 мс);
 ///   оба переинициализируются на каждой смене хода методом [_armTimers] и
 ///   отменяются при dispose.
+///
+/// Время хода — по часам, а не по числу тиков:
+///   остаток = «остаток на момент запуска отсчёта» − «прошло по монотонным
+///   часам». Если таймер придушен (фоновая вкладка, оверлей Steam, лаг), тики
+///   приходят реже, но лишнего времени игрок не получает. Часы инжектируются
+///   через [blitzClockProvider] ([MonotonicClock]); в тестах подменяются
+///   управляемыми ([debugBlitzClockFactory] — глобально для fake_async).
 ///
 /// Соответствие TS: `src/ui/useGame.ts` (reducer + refs на bag/rng + бот через
 /// setTimeout + blitz tick + forcePlace).
@@ -46,8 +53,30 @@ const Duration _botThinkDelayDefault = Duration(milliseconds: 350);
 /// Период тика blitz-таймера.
 const Duration _blitzTick = Duration(milliseconds: 100);
 
-/// Шаг убывания таймера за один тик (секунды) — соответствует [_blitzTick].
-const double _blitzStep = 0.1;
+/// Монотонные часы: сколько времени прошло с момента их создания.
+typedef MonotonicClock = Duration Function();
+
+/// Фабрика монотонных часов: каждый вызов запускает новый отсчёт с нуля.
+typedef MonotonicClockFactory = MonotonicClock Function();
+
+/// Настоящие часы на [Stopwatch] (не зависят от перевода системного времени).
+MonotonicClock _stopwatchClock() {
+  final watch = Stopwatch()..start();
+  return () => watch.elapsed;
+}
+
+/// Подмена фабрики часов по умолчанию для тестов (как `debug*Override` во
+/// Flutter): тестовое окружение ставит сюда часы виртуального времени
+/// fake_async, чтобы таймерные тесты оставались детерминированными. В
+/// приложении всегда `null`.
+MonotonicClockFactory? debugBlitzClockFactory;
+
+/// Фабрика часов blitz-таймера. По умолчанию — [Stopwatch]; точка инъекции
+/// для тестов (override провайдера либо [debugBlitzClockFactory]).
+final blitzClockProvider = Provider<MonotonicClockFactory>(
+  (ref) =>
+      () => (debugBlitzClockFactory ?? _stopwatchClock)(),
+);
 
 /// ViewModel партии. Семейство по [MatchConfig]: конфиг приходит в конструктор
 /// (API Riverpod 3.x: `NotifierT Function(ArgT)`), `build()` — без параметров.
@@ -70,6 +99,12 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Периодический тикер blitz-таймера хода человека.
   Timer? _blitzTicker;
+
+  /// Часы текущего отсчёта хода (запускаются в [_armTimers]).
+  MonotonicClock? _turnClock;
+
+  /// Остаток времени хода (секунды) на момент запуска [_turnClock].
+  double _turnBase = 0;
 
   /// Таймер снятия подсветки power-up «Подсказка».
   Timer? _hintTimer;
@@ -713,18 +748,27 @@ class GameNotifier extends Notifier<GameState> {
       return;
     }
     if (!s.turnLimit.isFinite) return; // blitz выключен
+    // Отсчёт от текущего остатка: после паузы он продолжается, а не начинается
+    // заново; время на паузе в него не попадает (часы новые).
+    _turnBase = s.turnRemaining;
+    _turnClock = ref.read(blitzClockProvider)();
     _blitzTicker = Timer.periodic(_blitzTick, (_) => _tick());
   }
 
-  /// Один тик blitz-таймера: убывание времени, при нуле — force-place.
+  /// Один тик blitz-таймера: остаток по часам (а не «минус шаг за тик» —
+  /// придушенный таймер не дарит время), при нуле — force-place.
   void _tick() {
     final s = state;
     if (s.gameOver || s.paused || config.isBot(s.current)) {
       _blitzTicker?.cancel();
       return;
     }
-    final remaining = s.turnRemaining - _blitzStep;
-    if (remaining <= 0) {
+    final clock = _turnClock;
+    if (clock == null) return;
+    final remaining = _turnBase - clock().inMicroseconds / 1e6;
+    // Порог в полмиллисекунды гасит погрешность вычитания дробей: ровно на
+    // границе лимита время считается истёкшим.
+    if (remaining <= 0.0005) {
       _onTimeout();
     } else {
       state = s.copyWith(turnRemaining: remaining);

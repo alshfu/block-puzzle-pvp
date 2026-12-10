@@ -9,6 +9,29 @@
 ///   статистика, ачивки, квесты) считает `MatchSettler` — экран только
 ///   запускает расчёт при завершении партии и показывает результат.
 ///
+/// Управление (десктоп: клавиатура + мышь; обработчик — общий с онлайном,
+/// `lib/ui/input/game_input.dart`):
+///   Клавиатура:
+///     1 / 2 / 3 (и Numpad)         — выбрать фигуру руки;
+///     Tab / Shift+Tab              — следующая / предыдущая фигура;
+///     R                            — повернуть; F — отразить (если разрешено);
+///     ← ↑ → ↓ и W A S D            — двигать целевую клетку (призрак);
+///     Enter / Numpad Enter / Space — поставить фигуру там, где призрак;
+///     Esc                          — отменить power-up → снять выбор фигуры →
+///                                    открыть паузу; на паузе — продолжить;
+///     P                            — пауза / продолжить.
+///   Мышь:
+///     клик по фигуре руки — выбрать (повторный клик — повернуть);
+///     клик по доске — поставить (на ОТПУСКАНИИ; увёл за край доски — отмена);
+///     потянуть фигуру из руки на доску — поставить там, где отпустил;
+///     колесо / правая кнопка над доской или рукой — повернуть;
+///     средняя кнопка, Shift+колесо, Shift+правая кнопка — отразить.
+///   Призрак один на все устройства: побеждает то, чем пользовались последним.
+///
+/// Потеря фокуса: alt-tab, оверлей Steam, свёрнутое окно → партия сама
+/// встаёт на паузу (blitz-таймер не должен идти, пока игрок не видит доску);
+/// продолжает её игрок.
+///
 /// Соответствие TS: `screens/GameScreen.tsx`. Blitz-таймер/force-place и
 /// результат-оверлей с XP — Фазы 3–4.
 library;
@@ -18,8 +41,7 @@ import 'dart:math' as math;
 
 import 'package:block_duel/core/core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'
-    show HapticFeedback, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -44,6 +66,9 @@ import '../decor/pause_overlay.dart';
 import '../decor/toast_stack.dart';
 import '../design_tokens.dart';
 import '../game/confetti_overlay.dart';
+import '../input/game_input.dart';
+import '../input/key_hints.dart';
+import '../input/piece_mouse_shortcuts.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/board_view.dart';
 import '../widgets/game_glyph.dart';
@@ -86,7 +111,7 @@ class GameScreen extends ConsumerStatefulWidget {
 }
 
 class _GameScreenState extends ConsumerState<GameScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, GameInputMixin<GameScreen> {
   /// Конфиг партии, созданный один раз (стабильный ключ провайдера).
   late final MatchConfig _config;
 
@@ -153,6 +178,7 @@ class _GameScreenState extends ConsumerState<GameScreen>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _pilotTimer?.cancel();
     _shake.dispose();
     super.dispose();
@@ -170,9 +196,8 @@ class _GameScreenState extends ConsumerState<GameScreen>
   /// Активный power-up в режиме выбора клетки (палочка/бомба) или `null`.
   String? _activePowerup;
 
-  /// Якорь курсора-клавиатуры на доске (web/desktop) или `null`, пока им не
-  /// пользовались. Появляется при первом нажатии стрелки/выборе фигуры.
-  ({int r, int c})? _kbCursor;
+  /// Слушатель фокуса приложения: потеря фокуса ставит партию на паузу.
+  late final AppLifecycleListener _lifecycle;
 
   /// Проигрывает звук клика по элементу UI.
   void _click() => ref.read(audioServiceProvider).play(Sfx.click);
@@ -218,106 +243,52 @@ class _GameScreenState extends ConsumerState<GameScreen>
     ref.read(gameProvider(_config).notifier).placeAt(r, c);
   }
 
-  /// Грамотное управление с клавиатуры (web/desktop):
-  ///   1/2/3 — выбрать фигуру руки, Tab — следующая фигура, R / ↑ — поворот,
-  ///   стрелки ← ↓ → (и ↑ когда нечего вращать) — двигать курсор по доске,
-  ///   Enter / Space — поставить под курсором, Esc — снять выбор/power-up.
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final k = event.logicalKey;
-    final vm = ref.read(gameProvider(_config).notifier);
-    final state = ref.read(gameProvider(_config));
-    // На паузе доска заморожена: клавиши не обрабатываем (иначе фигуру можно
-    // выбрать/повернуть/поставить под оверлеем); фокус остаётся кнопкам паузы.
-    if (state.paused) return KeyEventResult.ignored;
-    final hand = state.currentPlayer.hand;
-    final canControl = !state.gameOver && !_config.isBot(state.current);
+  // ── Общий ввод (клавиатура/мышь) — команды для [GameInputMixin] ──────────
 
-    // Выбор фигуры по номеру (1..3) и Numpad.
-    int? digit;
-    if (k == LogicalKeyboardKey.digit1 || k == LogicalKeyboardKey.numpad1) {
-      digit = 0;
-    } else if (k == LogicalKeyboardKey.digit2 ||
-        k == LogicalKeyboardKey.numpad2) {
-      digit = 1;
-    } else if (k == LogicalKeyboardKey.digit3 ||
-        k == LogicalKeyboardKey.numpad3) {
-      digit = 2;
-    }
-    if (digit != null) {
-      if (canControl && digit < hand.length) {
-        vm.selectPiece(hand[digit].id);
-        setState(() => _kbCursor ??= (r: 4, c: 4));
-      }
-      return KeyEventResult.handled;
-    }
+  @override
+  GameState? get inputGame => ref.read(gameProvider(_config));
 
-    // Tab — циклический выбор следующей фигуры руки.
-    if (k == LogicalKeyboardKey.tab) {
-      if (canControl && hand.isNotEmpty) {
-        final cur = state.selectedPieceId;
-        final idx = hand.indexWhere((p) => p.id == cur);
-        final next = hand[(idx + 1) % hand.length];
-        vm.selectPiece(next.id);
-        setState(() => _kbCursor ??= (r: 4, c: 4));
-      }
-      return KeyEventResult.handled;
-    }
+  @override
+  bool get inputEnabled {
+    final s = ref.read(gameProvider(_config));
+    return !s.gameOver && !s.paused && !_config.isBot(s.current);
+  }
 
-    if (k == LogicalKeyboardKey.keyR) {
-      vm.rotateSelected();
-      return KeyEventResult.handled;
-    }
+  @override
+  void inputSelect(String pieceId) =>
+      ref.read(gameProvider(_config).notifier).selectPiece(pieceId);
 
-    // Стрелки — движение курсора (если есть выбранная фигура).
-    final dir = switch (k) {
-      LogicalKeyboardKey.arrowLeft => (dr: 0, dc: -1),
-      LogicalKeyboardKey.arrowRight => (dr: 0, dc: 1),
-      LogicalKeyboardKey.arrowDown => (dr: 1, dc: 0),
-      LogicalKeyboardKey.arrowUp => (dr: -1, dc: 0),
-      _ => null,
-    };
-    if (dir != null) {
-      // ↑ без курсора и с выбранной фигурой — поворот (привычно по TS).
-      if (k == LogicalKeyboardKey.arrowUp &&
-          _kbCursor == null &&
-          state.selectedPiece != null) {
-        vm.rotateSelected();
-        return KeyEventResult.handled;
-      }
-      if (canControl && state.selectedPiece != null) {
-        final cur = _kbCursor ?? (r: 4, c: 4);
-        setState(() {
-          _kbCursor = (
-            r: (cur.r + dir.dr).clamp(0, 8),
-            c: (cur.c + dir.dc).clamp(0, 8),
-          );
-        });
-      }
-      return KeyEventResult.handled;
-    }
+  @override
+  void inputRotate() =>
+      ref.read(gameProvider(_config).notifier).rotateSelected();
 
-    // Enter / Space — поставить под курсором.
-    if (k == LogicalKeyboardKey.enter ||
-        k == LogicalKeyboardKey.numpadEnter ||
-        k == LogicalKeyboardKey.space) {
-      final cur = _kbCursor;
-      if (canControl && cur != null && state.selectedPiece != null) {
-        _onBoardTap(cur.r, cur.c);
-      }
-      return KeyEventResult.handled;
-    }
+  @override
+  void inputDeselect() => ref.read(gameProvider(_config).notifier).deselect();
 
-    if (k == LogicalKeyboardKey.escape) {
-      if (_activePowerup != null) {
-        setState(() => _activePowerup = null);
-      } else {
-        vm.deselect();
-        setState(() => _kbCursor = null);
-      }
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
+  @override
+  void inputPlace(int r, int c) => _onBoardTap(r, c);
+
+  /// Esc сначала отменяет режим выбора клетки power-up.
+  @override
+  bool inputCancel() {
+    if (_activePowerup == null) return false;
+    setState(() => _activePowerup = null);
+    return true;
+  }
+
+  @override
+  bool get inputPauseSupported => true;
+
+  @override
+  void inputSetPaused(bool paused) =>
+      ref.read(gameProvider(_config).notifier).setPaused(paused);
+
+  /// Приложение потеряло фокус (alt-tab, оверлей Steam, свёрнутое окно):
+  /// ставим партию на паузу штатным механизмом ViewModel. Обратно не снимаем —
+  /// игрок продолжит сам, когда вернётся.
+  void _onLifecycle(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) return;
+    ref.read(gameProvider(_config).notifier).setPaused(true);
   }
 
   /// Горизонтальное смещение встряски для фазы [t] (0..1): затухающая синусоида.
@@ -339,6 +310,7 @@ class _GameScreenState extends ConsumerState<GameScreen>
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     final mode = MatchConfig.modeFromString(widget.modeRaw);
     if (widget.resumeSeed != null) {
       // Продолжение: тот же seed + флаг resume (ViewModel восстановит снимок).
@@ -483,7 +455,7 @@ class _GameScreenState extends ConsumerState<GameScreen>
 
     return Focus(
       autofocus: true,
-      onKeyEvent: _onKey,
+      onKeyEvent: handleGameKey,
       child: Scaffold(
         backgroundColor: theme.bg,
         body: Stack(
@@ -512,7 +484,9 @@ class _GameScreenState extends ConsumerState<GameScreen>
                       maintainState: true,
                       child: TurnTimer(state: state, theme: theme),
                     );
-                    final board = BoardView(
+                    // Жесты мыши для выбранной фигуры (колесо/правая/средняя).
+                    final mouseOn = humanTurn && state.selectedPiece != null;
+                    final boardView = BoardView(
                       state: state,
                       theme: theme,
                       onPlace: _onBoardTap,
@@ -530,11 +504,15 @@ class _GameScreenState extends ConsumerState<GameScreen>
                           : skinStyleOf(
                               ref.watch(skinsControllerProvider).equipped,
                             ),
-                      // Призрак под курсором-клавиатуры — только когда фигура
-                      // выбрана (иначе ставить нечего).
-                      keyboardCursor: state.selectedPiece != null
-                          ? _kbCursor
-                          : null,
+                      // Единая целевая клетка: мышь, клавиатура и
+                      // перетаскивание из руки ставят туда, где призрак.
+                      cursor: boardCursor,
+                    );
+                    final board = PieceMouseShortcuts(
+                      enabled: mouseOn,
+                      onRotate: vm.rotateSelected,
+                      onFlip: flipCallback,
+                      child: boardView,
                     );
                     final topBar = _TopBar(
                       theme: theme,
@@ -577,15 +555,24 @@ class _GameScreenState extends ConsumerState<GameScreen>
                           owner: state.current,
                         ),
                       const SizedBox(height: 6),
-                      HandView(
-                        hand: state.currentPlayer.hand,
-                        selectedId: state.selectedPieceId,
-                        selectedCells: state.activeCells,
-                        interactive: humanTurn,
-                        owner: state.current,
-                        theme: theme,
-                        onSelect: vm.selectPiece,
+                      PieceMouseShortcuts(
+                        enabled: mouseOn,
                         onRotate: vm.rotateSelected,
+                        onFlip: flipCallback,
+                        child: HandView(
+                          hand: state.currentPlayer.hand,
+                          selectedId: state.selectedPieceId,
+                          selectedCells: state.activeCells,
+                          interactive: humanTurn,
+                          owner: state.current,
+                          theme: theme,
+                          onSelect: vm.selectPiece,
+                          onRotate: vm.rotateSelected,
+                          onDragStart: handDragStart,
+                          onDragUpdate: handDragUpdate,
+                          onDragEnd: handDragEnd,
+                          onDragCancel: handDragCancel,
+                        ),
                       ),
                     ];
 
@@ -667,6 +654,15 @@ class _GameScreenState extends ConsumerState<GameScreen>
                 ),
               ),
             ),
+            // Фигура под указателем, пока её тащат из руки к доске.
+            Positioned.fill(
+              child: HandDragAvatar(
+                position: handDragPosition,
+                cells: state.activeCells,
+                owner: state.current,
+                grab: handDragGrab,
+              ),
+            ),
             // Салют конфетти (perfect clear) — поверх поля, под оверлеями.
             Positioned.fill(child: ConfettiOverlay(game: _confetti)),
             // Всплывающие очки «+N».
@@ -704,6 +700,25 @@ class _GameScreenState extends ConsumerState<GameScreen>
                   _click();
                   context.go('/');
                 },
+              ),
+            // Подсказка по управлению — на паузе, только на десктопе и только
+            // если окно достаточно высокое, чтобы не лечь на карточку паузы.
+            if (state.paused &&
+                !state.gameOver &&
+                isDesktopPlatform &&
+                MediaQuery.sizeOf(context).height >= 680)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 16,
+                child: IgnorePointer(
+                  child: Center(
+                    child: KeyHintPanel(
+                      theme: theme,
+                      flip: _config.cfg.flipEnabled,
+                    ),
+                  ),
+                ),
               ),
             if (state.gameOver)
               _GameOverOverlay(
