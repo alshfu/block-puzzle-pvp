@@ -133,15 +133,33 @@ describe("Room — аутентификация и reconnect", () => {
     expect(c0b.sent).not.toContainEqual({ type: "error", reason: "slot already connected" });
   });
 
-  it("угон занятого ЖИВОГО слота отклоняется", () => {
+  // Аудит перед Steam (п.4): раньше этот тест слал ВЕРНЫЙ токен и ждал отказ —
+  // из-за этого честный reconnect отклонялся, пока старый сокет «залип» OPEN.
+  // Угон — это вход БЕЗ секрета слота (по одному id) либо с неверным токеном;
+  // с верным токеном новое соединение заменяет старое (см. server_hardening).
+  it("угон занятого ЖИВОГО слота (без токена, по одному id) отклоняется", () => {
     const room = makeRoom();
     const c0 = new FakeConn();
     room.handleConnection(c0 as never);
     c0.emit("message", JSON.stringify({ type: "hello", profile: p0, token: "ta" }));
     const hijack = new FakeConn(); // второй коннект под тем же id, старый жив
     room.handleConnection(hijack as never);
-    hijack.emit("message", JSON.stringify({ type: "hello", profile: p0, token: "ta" }));
+    hijack.emit("message", JSON.stringify({ type: "hello", profile: p0 }));
     expect(hijack.sent).toContainEqual({ type: "error", reason: "slot already connected" });
+    expect(hijack.readyState).toBe(3);
+    expect(room.state.players[0].conn).toBe(c0); // слот остался у владельца
+  });
+
+  it("угон занятого ЖИВОГО слота с неверным токеном отклоняется", () => {
+    const room = makeRoom();
+    const c0 = new FakeConn();
+    room.handleConnection(c0 as never);
+    c0.emit("message", JSON.stringify({ type: "hello", profile: p0, token: "ta" }));
+    const hijack = new FakeConn();
+    room.handleConnection(hijack as never);
+    hijack.emit("message", JSON.stringify({ type: "hello", profile: p0, token: "tb-guess" }));
+    expect(hijack.sent).toContainEqual({ type: "error", reason: "invalid token" });
+    expect(room.state.players[0].conn).toBe(c0);
   });
 });
 

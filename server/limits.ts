@@ -90,3 +90,49 @@ export function isValidProfile(p: unknown): p is { id: string; nick: string; ava
     typeof o.avatar === "string" && o.avatar.length > 0 && o.avatar.length <= MAX_AVATAR_LEN
   );
 }
+
+// ─── Pre-launch hardening (Steam) ────────────────────────────────────────────
+
+/** Префиксы id, которые выдаёт ТОЛЬКО сервер после проверки токена
+ *  (`steam:<steamid64>` / `fb:<uid>`). Клиент прислать такой id не может. */
+export const RESERVED_ID_PREFIXES = ["steam:", "fb:"] as const;
+
+/** true — id начинается с зарезервированного префикса (без учёта регистра/пробелов). */
+export function hasReservedIdPrefix(id: string): boolean {
+  const norm = id.trim().toLowerCase();
+  return RESERVED_ID_PREFIXES.some((p) => norm.startsWith(p));
+}
+
+/** Потолок длины auth-токена (Steam-тикет в hex / Firebase JWT), символов. */
+export const MAX_AUTH_TOKEN_LEN = 8_192;
+
+/** Таймаут HTTP-запроса верификатора (Steam Web API / сертификаты Google). */
+export const AUTH_HTTP_TIMEOUT_MS = 5_000;
+
+/** Потолок одновременных проверок токенов (анти-DoS исходящими запросами). */
+export const MAX_PENDING_AUTH = 64;
+
+/** Сколько помнить успешную проверку токена (не дёргать Steam на каждый queue). */
+export const AUTH_CACHE_TTL_MS = 5 * 60_000;
+export const AUTH_CACHE_MAX = 5_000;
+
+/** Анти-фарм ELO: матч рейтинговый, только если сделано не меньше стольких
+ *  ходов суммарно (resign/timeout на первых ходах рейтинг не двигает). */
+export const MIN_RATED_MOVES = 6;
+
+/** Анти-фарм ELO: не больше стольких рейтинговых матчей на одну пару игроков
+ *  в скользящем окне; следующие играются, но без рейтинга. */
+export const PAIR_RATED_LIMIT = 3;
+export const PAIR_RATED_WINDOW_MS = 60 * 60_000;
+
+/** Потолок числа пар в памяти лимитера (анти-раздувание). */
+export const PAIR_TRACK_MAX = 20_000;
+
+/** Сколько ждём возврата игроков в начатый матч, когда комната опустела. */
+export const RECONNECT_GRACE_MS = 45_000;
+
+/** Снапшоты лидерборда подписчикам — не чаще одного раза за этот интервал. */
+export const LEADERBOARD_BROADCAST_THROTTLE_MS = 2_000;
+
+/** Потолок одновременных соединений с одного IP (щедрый: NAT, несколько вкладок). */
+export const MAX_CONNS_PER_IP = 20;
