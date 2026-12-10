@@ -15,6 +15,7 @@ import 'package:block_duel/steam/steam_service_stub.dart'
     if (dart.library.ffi) 'package:block_duel/steam/steam_service_ffi.dart';
 import 'package:block_duel/steam/steam_sync.dart';
 import 'package:block_duel/storage/prefs.dart';
+import 'package:block_duel/ui/theme/custom_themes_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -121,4 +122,27 @@ void main() {
       expect(c.read(supporterPackOwnedProvider), isFalse);
     },
   );
+
+  test('набор поддержки открывает конструктор тем без кристаллов', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    ProviderContainer make(bool owned) {
+      final c = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          supporterPackOwnedProvider.overrideWithValue(owned),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    expect(make(false).read(customThemesControllerProvider).unlocked, isFalse);
+    expect(make(true).read(customThemesControllerProvider).unlocked, isTrue);
+    expect(
+      prefs.getString(PrefKeys.themeBuilderUnlocked),
+      isNull,
+      reason: 'владение DLC не записывается как покупка за кристаллы',
+    );
+  });
 }

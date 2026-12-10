@@ -14,6 +14,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../steam/steam_service.dart';
 import '../../storage/prefs.dart';
 import '../../util/log.dart';
 import '../design_tokens.dart';
@@ -68,7 +69,11 @@ class CustomThemesController extends Notifier<CustomThemesState> {
   @override
   CustomThemesState build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final unlocked = prefs.getString(PrefKeys.themeBuilderUnlocked) == '1';
+    // Набор поддержки в Steam (DLC) открывает конструктор без кристаллов.
+    // Признак не пишется в хранилище: владение каждый раз спрашивается у Steam.
+    final unlocked =
+        prefs.getString(PrefKeys.themeBuilderUnlocked) == '1' ||
+        ref.watch(supporterPackOwnedProvider);
     final raw = prefs.getString(PrefKeys.customThemes);
     if (raw == null) {
       return CustomThemesState(
