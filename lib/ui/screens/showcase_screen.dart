@@ -14,7 +14,8 @@
 ///   [_showcaseMoveDelay], и ряд «на подходе» ([_UpcomingRow]) с руками обоих
 ///   ИИ и следующей фигурой из мешка. Там же — маскоты «котики против
 ///   альпак» ([_Mascot]): после каждого хода их эмоции пересчитывает
-///   `reactToMove` (lib/showcase/emotions.dart). [_GoalBar] показывает прогресс отрыва.
+///   `reactToMove` (lib/showcase/emotions.dart). В яркие моменты маскот
+///   выходит «крупным планом» на всё поле ([_SpotlightOverlay]). [_GoalBar] показывает прогресс отрыва.
 ///
 /// Соответствие ROADMAP: дополнительный showcase-режим (вне § 1–11; промо).
 library;
@@ -442,11 +443,25 @@ class _ShowcaseScreenState extends ConsumerState<ShowcaseScreen> {
                       const SizedBox(height: 10),
                       Expanded(
                         child: Center(
-                          child: BoardView(
-                            state: state,
-                            theme: tokens,
-                            onPlace: (_, _) {},
-                            showGhost: false,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              BoardView(
+                                state: state,
+                                theme: tokens,
+                                onPlace: (_, _) {},
+                                showGhost: false,
+                              ),
+                              // Крупный план маскота поверх доски.
+                              if (_moods.spotlight case final spot?)
+                                Positioned.fill(
+                                  child: _SpotlightOverlay(
+                                    key: ValueKey(spot.id),
+                                    spotlight: spot,
+                                    color: tokens.playerColor(spot.player),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       ),
@@ -813,6 +828,117 @@ class _Mascot extends StatelessWidget {
           key: ValueKey(asset),
           fit: BoxFit.cover,
           gaplessPlayback: true,
+        ),
+      ),
+    );
+  }
+}
+
+/// Сколько длится крупный план (появление → показ → затухание).
+const Duration _spotlightDuration = Duration(milliseconds: 1500);
+
+/// Крупный план маскота на всё поле: «наклейка» выпрыгивает поверх доски,
+/// держится мгновение и гаснет (финальный — остаётся до новой партии).
+/// Доска под ним слегка затемняется. Новый показ — новый `key` (id плана).
+class _SpotlightOverlay extends StatefulWidget {
+  /// Что показывать.
+  final MascotSpotlight spotlight;
+
+  /// Цвет рамки (цвет игрока маскота).
+  final Color color;
+
+  const _SpotlightOverlay({
+    super.key,
+    required this.spotlight,
+    required this.color,
+  });
+
+  @override
+  State<_SpotlightOverlay> createState() => _SpotlightOverlayState();
+}
+
+class _SpotlightOverlayState extends State<_SpotlightOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: _spotlightDuration,
+  );
+
+  /// Выпрыгивание: первые 25% времени, с лёгким перелётом.
+  late final Animation<double> _scale = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0, 0.25, curve: Curves.easeOutBack),
+  );
+
+  /// Затухание: последние 25% времени (у финального плана не используется).
+  late final Animation<double> _fadeOut = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0.75, 1, curve: Curves.easeIn),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // Финальный план останавливается на пике и не гаснет.
+    if (widget.spotlight.sticky) {
+      _c.animateTo(0.25);
+    } else {
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spot = widget.spotlight;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) {
+          final visible = 1 - _fadeOut.value;
+          if (visible <= 0) return const SizedBox.shrink();
+          return Opacity(
+            opacity: visible.clamp(0.0, 1.0),
+            child: ColoredBox(
+              color: Colors.black.withValues(alpha: 0.45),
+              child: Center(
+                child: Transform.scale(
+                  scale: 0.5 + 0.5 * _scale.value,
+                  child: child,
+                ),
+              ),
+            ),
+          );
+        },
+        child: FractionallySizedBox(
+          widthFactor: 0.92,
+          heightFactor: 0.92,
+          child: FittedBox(
+            child: Container(
+              width: 320,
+              height: 320,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(36),
+                border: Border.all(color: widget.color, width: 6),
+                boxShadow: [
+                  BoxShadow(
+                    color: widget.color.withValues(alpha: 0.6),
+                    blurRadius: 40,
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                emotionAsset(spot.player, spot.emotion),
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -17,6 +17,9 @@
 ///                     — тогда берётся ближайший, см. [emotionAsset]);
 ///   [MoveEvent]     — что произошло на ходу (кто, сколько очистил, счёт…);
 ///   [MascotMoods]   — эмоции обоих маскотов + счётчики удержания;
+///   [MascotSpotlight] — «крупный план»: в яркий момент (perfect,
+///                     мульти-очистка, длинное комбо, победа) маскот
+///                     показывается на всё поле;
 ///   [reactToMove]   — редьюсер «состояние × событие → состояние».
 library;
 
@@ -45,6 +48,37 @@ const double trailingSadShare = 0.5;
 
 /// Сколько ходов подряд без единой очистки нужно, чтобы маскоты заскучали.
 const int boredAfterQuietMoves = 8;
+
+/// Минимум ходов между «крупными планами» (кроме perfect и конца партии),
+/// чтобы маскот не закрывал доску слишком часто.
+const int spotlightCooldownMoves = 5;
+
+/// Комбо из одиночных очисток, с которого даётся крупный план.
+const int spotlightComboFrom = 3;
+
+/// «Крупный план»: маскот на всё поле в яркий момент партии.
+class MascotSpotlight {
+  /// Чей маскот (0 — котик, 1 — альпака).
+  final int player;
+
+  /// Эмоция крупного плана.
+  final Emotion emotion;
+
+  /// Порядковый номер за партию — ключ анимации во View (новый номер —
+  /// новый показ, даже если маскот и эмоция те же).
+  final int id;
+
+  /// Не гасить сам (финал партии: висит до следующей).
+  final bool sticky;
+
+  /// Создаёт крупный план.
+  const MascotSpotlight({
+    required this.player,
+    required this.emotion,
+    required this.id,
+    this.sticky = false,
+  });
+}
 
 /// Событие одного хода — вход редьюсера.
 class MoveEvent {
@@ -94,11 +128,20 @@ class MascotMoods {
   /// Сколько ходов подряд прошло без очисток (для «заскучали»).
   final int quietMoves;
 
+  /// Последний назначенный крупный план (`null` — ещё не было). View
+  /// показывает его один раз на каждый новый [MascotSpotlight.id].
+  final MascotSpotlight? spotlight;
+
+  /// Сколько ходов прошло с последнего крупного плана.
+  final int sinceSpotlight;
+
   /// Создаёт состояние.
   const MascotMoods({
     this.emotions = const [Emotion.think, Emotion.think],
     this.hold = const [0, 0],
     this.quietMoves = 0,
+    this.spotlight,
+    this.sinceSpotlight = spotlightCooldownMoves,
   });
 
   /// Начало партии: оба думают.
@@ -111,6 +154,16 @@ MascotMoods reactToMove(MascotMoods prev, MoveEvent e) {
   final o = 1 - m;
   final emotions = [...prev.emotions];
   final hold = [for (final h in prev.hold) h > 0 ? h - 1 : 0];
+  final since = prev.sinceSpotlight + 1;
+
+  /// Новый крупный план маскота [who] с эмоцией [emotion].
+  MascotSpotlight spot(int who, Emotion emotion, {bool sticky = false}) =>
+      MascotSpotlight(
+        player: who,
+        emotion: emotion,
+        id: (prev.spotlight?.id ?? 0) + 1,
+        sticky: sticky,
+      );
 
   // Конец партии перекрывает всё: победитель ликует, проигравший плачет.
   if (e.gameOver) {
@@ -119,11 +172,18 @@ MascotMoods reactToMove(MascotMoods prev, MoveEvent e) {
       return MascotMoods(
         emotions: const [Emotion.surprised, Emotion.surprised],
         hold: const [0, 0],
+        spotlight: prev.spotlight,
+        sinceSpotlight: since,
       );
     }
     emotions[w] = Emotion.love;
     emotions[1 - w] = Emotion.cry;
-    return MascotMoods(emotions: emotions, hold: const [0, 0]);
+    return MascotMoods(
+      emotions: emotions,
+      hold: const [0, 0],
+      spotlight: spot(w, Emotion.love, sticky: true),
+      sinceSpotlight: 0,
+    );
   }
 
   /// Ставит яркую реакцию с удержанием.
@@ -151,7 +211,18 @@ MascotMoods reactToMove(MascotMoods prev, MoveEvent e) {
       react(m, Emotion.happy);
       react(o, Emotion.surprised);
     }
-    return MascotMoods(emotions: emotions, hold: hold);
+    // Крупный план — только на ярких моментах: perfect всегда, мульти-очистка
+    // и длинное комбо — не чаще раза в [spotlightCooldownMoves] ходов.
+    final cooled = since >= spotlightCooldownMoves;
+    final big =
+        e.perfect ||
+        (cooled && (e.clears >= 2 || e.combo >= spotlightComboFrom));
+    return MascotMoods(
+      emotions: emotions,
+      hold: hold,
+      spotlight: big ? spot(m, emotions[m]) : prev.spotlight,
+      sinceSpotlight: big ? 0 : since,
+    );
   }
 
   // Ход без очистки — спокойные эмоции по положению в счёте.
@@ -169,7 +240,13 @@ MascotMoods reactToMove(MascotMoods prev, MoveEvent e) {
       calm(who, behind < 0 ? Emotion.cute : Emotion.think);
     }
   }
-  return MascotMoods(emotions: emotions, hold: hold, quietMoves: quiet);
+  return MascotMoods(
+    emotions: emotions,
+    hold: hold,
+    quietMoves: quiet,
+    spotlight: prev.spotlight,
+    sinceSpotlight: since,
+  );
 }
 
 /// Какие кадры есть у альпаки (у котика есть все, кроме [Emotion.swear]).

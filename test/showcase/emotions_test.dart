@@ -119,6 +119,59 @@ void main() {
     expect(draw.emotions, [Emotion.surprised, Emotion.surprised]);
   });
 
+  group('крупный план', () {
+    test('одиночная очистка крупного плана не даёт', () {
+      final s = reactToMove(MascotMoods.initial, _move(0, clears: 1, combo: 1));
+      expect(s.spotlight, isNull);
+    });
+
+    test('мульти-очистка: крупный план ходившего с его эмоцией', () {
+      final s = reactToMove(MascotMoods.initial, _move(1, clears: 2, combo: 1));
+      expect(s.spotlight!.player, 1);
+      expect(s.spotlight!.emotion, Emotion.strong);
+      expect(s.spotlight!.sticky, isFalse);
+      expect(s.spotlight!.id, 1);
+    });
+
+    test('длинное комбо из одиночных очисток даёт крупный план', () {
+      final s = reactToMove(
+        MascotMoods.initial,
+        _move(0, clears: 1, combo: spotlightComboFrom),
+      );
+      expect(s.spotlight!.emotion, Emotion.playful);
+    });
+
+    test('пауза между планами: вторая мульти-очистка подряд — без плана', () {
+      var s = reactToMove(MascotMoods.initial, _move(0, clears: 2, combo: 1));
+      s = reactToMove(s, _move(1, clears: 2, combo: 1));
+      expect(s.spotlight!.id, 1, reason: 'план не сменился');
+      for (int i = 0; i < spotlightCooldownMoves; i++) {
+        s = reactToMove(s, _move(i % 2));
+      }
+      s = reactToMove(s, _move(1, clears: 2, combo: 1));
+      expect(s.spotlight!.id, 2);
+      expect(s.spotlight!.player, 1);
+    });
+
+    test('perfect clear пробивает паузу', () {
+      var s = reactToMove(MascotMoods.initial, _move(0, clears: 2, combo: 1));
+      s = reactToMove(s, _move(1, clears: 3, perfect: true, combo: 1));
+      expect(s.spotlight!.id, 2);
+      expect(s.spotlight!.emotion, Emotion.love);
+    });
+
+    test('победа: несгораемый план победителя; ничья — без нового плана', () {
+      final won = reactToMove(
+        MascotMoods.initial,
+        _move(0, gameOver: true, winner: 1),
+      );
+      expect(won.spotlight!.player, 1);
+      expect(won.spotlight!.sticky, isTrue);
+      final draw = reactToMove(MascotMoods.initial, _move(0, gameOver: true));
+      expect(draw.spotlight, isNull);
+    });
+  });
+
   test('для каждой эмоции каждого маскота есть файл кадра', () {
     for (final player in [0, 1]) {
       for (final emotion in Emotion.values) {
