@@ -113,6 +113,18 @@ void main() {
     }
   });
 
+  test('скрытые режимы недоступны и по прямому адресу', () {
+    for (final r in steamBlockedRoutes) {
+      expect(releaseRedirect(r, steam: true), '/', reason: r);
+      expect(releaseRedirect(r, steam: false), isNull, reason: r);
+    }
+    expect(releaseRedirect('/showcase?host=k', steam: true), '/');
+    expect(releaseRedirect('/memory/x', steam: true), '/');
+    for (final r in ['/', '/puzzle', '/game/bot', '/online', '/settings']) {
+      expect(releaseRedirect(r, steam: true), isNull, reason: r);
+    }
+  });
+
   test('размер окна: разбор сохранённого значения', () {
     expect(parseWindowSize('1280,800'), const Size(1280, 800));
     expect(parseWindowSize(null), isNull);

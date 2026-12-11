@@ -18,6 +18,10 @@
 ///   [isModeInRelease]       — входит ли режим в состав сборки (в Steam-
 ///                             релизе 1.0 — дуэль 9×9 и «Силуэты»).
 ///   [showsMode]             — то же для текущей сборки.
+///   [steamBlockedRoutes]    — маршруты скрытых режимов.
+///   [releaseRedirect]       — куда увести переход на скрытый маршрут
+///                             (используется роутером: режим недоступен не
+///                             только из меню, но и по прямому адресу).
 ///
 /// Платформа берётся из `defaultTargetPlatform`, поэтому в тестах её можно
 /// подменить через `debugDefaultTargetPlatformOverride`.
@@ -77,3 +81,25 @@ bool isModeInRelease(String modeName, {required bool steam}) =>
 
 /// Показывать ли режим [modeName] в текущей сборке.
 bool showsMode(String modeName) => isModeInRelease(modeName, steam: steamBuild);
+
+/// Маршруты режимов, скрытых в Steam-сборке (см. [steamHiddenModes]), плюс
+/// очередь зрителей эфира `/challenge` — она существует только ради
+/// «Авто-шоу».
+const Set<String> steamBlockedRoutes = {
+  '/memory',
+  '/memory-duel',
+  '/match3',
+  '/coop',
+  '/showcase',
+  '/challenge',
+};
+
+/// Куда перенаправить переход на [path]: `'/'`, если маршрут скрыт в этой
+/// сборке, иначе `null` (переход разрешён). Вне Steam открыто всё.
+String? releaseRedirect(String path, {required bool steam}) {
+  if (!steam) return null;
+  final bare = path.split('?').first.split('#').first;
+  final first = bare.split('/').where((s) => s.isNotEmpty).firstOrNull;
+  if (first == null) return null;
+  return steamBlockedRoutes.contains('/$first') ? '/' : null;
+}

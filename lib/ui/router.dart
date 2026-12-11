@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 
 import '../l10n/tr.dart';
 import '../online/online_models.dart';
+import '../platform/build_flags.dart';
 import '../profile/profile_controller.dart';
 import 'screens/achievements_screen.dart';
 import 'screens/coop_screen.dart';
@@ -67,6 +68,9 @@ CustomTransitionPage<void> _fadeThroughPage(Widget child) =>
 /// Глобальный роутер приложения.
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
+  // Режимы, не вошедшие в состав сборки, недоступны и по прямому адресу.
+  redirect: (context, state) =>
+      releaseRedirect(state.uri.path, steam: steamBuild),
   routes: [
     GoRoute(path: '/', builder: (context, state) => const MenuScreen()),
     GoRoute(
