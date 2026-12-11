@@ -18,6 +18,7 @@ import 'package:block_duel/game/game_state.dart';
 import 'package:block_duel/game/match_config.dart';
 import 'package:block_duel/game/saved_game.dart';
 import 'package:block_duel/online/transport.dart';
+import 'package:block_duel/ui/responsive.dart';
 import 'package:block_duel/ui/router.dart';
 import 'package:block_duel/ui/widgets/board_view.dart';
 import 'package:block_duel/ui/widgets/hand_view.dart';
@@ -290,7 +291,8 @@ void main() {
           await disposeApp(tester);
         });
         expect(errors, isEmpty, reason: errors.join('\n'));
-        expect(card.width, lessThanOrEqualTo(380));
+        // На большом окне карточка растёт вместе с интерфейсом.
+        expect(card.width, lessThanOrEqualTo(380 * desktopScale(size) + 0.01));
         expect(card.left, greaterThanOrEqualTo(0));
         expect(card.right, lessThanOrEqualTo(size.width));
       },

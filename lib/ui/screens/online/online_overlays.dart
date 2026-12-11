@@ -15,6 +15,7 @@ import '../../../l10n/tr.dart';
 import '../../../online/online_models.dart';
 import '../../decor/mascot.dart';
 import '../../design_tokens.dart';
+import '../../responsive.dart';
 
 /// Баннер «соперник отключился» сверху экрана.
 class OpponentLeftBanner extends StatelessWidget {
@@ -100,93 +101,102 @@ class OnlineGameOverOverlay extends StatelessWidget {
     return ColoredBox(
       color: Colors.black.withValues(alpha: 0.6),
       child: Center(
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: theme.panel,
-            borderRadius: BorderRadius.circular(theme.cardRadius),
-            border: Border.all(color: theme.line),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                blurRadius: 32,
-                offset: const Offset(0, 12),
-              ),
-            ],
+        // На большом окне карточка растёт тем же коэффициентом, что и партия.
+        child: Transform.scale(
+          scale: desktopScale(MediaQuery.sizeOf(context)),
+          child: _card(title, draw, won),
+        ),
+      ),
+    );
+  }
+
+  /// Карточка итога матча.
+  Widget _card(String title, bool draw, bool won) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: theme.panel,
+        borderRadius: BorderRadius.circular(theme.cardRadius),
+        border: Border.all(color: theme.line),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 32,
+            offset: const Offset(0, 12),
           ),
-          child: Column(
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Mascot(themeId: themeId, size: 96),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: TextStyle(
+              // Исход виден и по цвету: победа/поражение/ничья.
+              color: draw ? theme.ink : (won ? theme.good : theme.bad),
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              fontFamily: theme.fontDisplay,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr('счёт {a} : {b}', {
+              'a': result.scores[0],
+              'b': result.scores[1],
+            }),
+            style: TextStyle(
+              color: theme.muted,
+              fontSize: 15,
+              fontFamily: theme.fontMono,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr('рейтинг обновлён'),
+            style: TextStyle(color: theme.muted, fontSize: 11),
+          ),
+          const SizedBox(height: 20),
+          if (connectionError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                connectionError!,
+                key: const Key('online-rematch-error'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: theme.bad, fontSize: 12),
+              ),
+            ),
+          if (rematchTheirs && !rematchYours)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                tr('Соперник хочет реванш'),
+                style: TextStyle(color: theme.good, fontSize: 12),
+              ),
+            ),
+          Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Mascot(themeId: themeId, size: 96),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  // Исход виден и по цвету: победа/поражение/ничья.
-                  color: draw ? theme.ink : (won ? theme.good : theme.bad),
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: theme.fontDisplay,
-                ),
+              _Btn(
+                theme: theme,
+                icon: rematchYours ? Icons.hourglass_empty : Icons.refresh,
+                label: rematchYours ? tr('Ждём…') : tr('Реванш'),
+                primary: !rematchYours,
+                onTap: onToggleRematch,
               ),
-              const SizedBox(height: 6),
-              Text(
-                tr('счёт {a} : {b}', {
-                  'a': result.scores[0],
-                  'b': result.scores[1],
-                }),
-                style: TextStyle(
-                  color: theme.muted,
-                  fontSize: 15,
-                  fontFamily: theme.fontMono,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                tr('рейтинг обновлён'),
-                style: TextStyle(color: theme.muted, fontSize: 11),
-              ),
-              const SizedBox(height: 20),
-              if (connectionError != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    connectionError!,
-                    key: const Key('online-rematch-error'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: theme.bad, fontSize: 12),
-                  ),
-                ),
-              if (rematchTheirs && !rematchYours)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    tr('Соперник хочет реванш'),
-                    style: TextStyle(color: theme.good, fontSize: 12),
-                  ),
-                ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _Btn(
-                    theme: theme,
-                    icon: rematchYours ? Icons.hourglass_empty : Icons.refresh,
-                    label: rematchYours ? tr('Ждём…') : tr('Реванш'),
-                    primary: !rematchYours,
-                    onTap: onToggleRematch,
-                  ),
-                  const SizedBox(width: 12),
-                  _Btn(
-                    theme: theme,
-                    icon: Icons.arrow_back,
-                    label: tr('Меню'),
-                    onTap: onMenu,
-                  ),
-                ],
+              const SizedBox(width: 12),
+              _Btn(
+                theme: theme,
+                icon: Icons.arrow_back,
+                label: tr('Меню'),
+                onTap: onMenu,
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

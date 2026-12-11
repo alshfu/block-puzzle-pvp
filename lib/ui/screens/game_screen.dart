@@ -1209,6 +1209,8 @@ class _GameOverOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // На большом окне карточка растёт тем же коэффициентом, что и партия.
+    final scale = desktopScale(MediaQuery.sizeOf(context));
     return ColoredBox(
       color: Colors.black.withValues(alpha: 0.6),
       // Карточка не шире 380 и прокручивается, если не влезает по высоте
@@ -1218,8 +1220,10 @@ class _GameOverOverlay extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: _card(),
+              constraints: BoxConstraints(maxWidth: 380 * scale),
+              child: scale > 1
+                  ? ScaledBox(width: 380, scale: scale, child: _card())
+                  : _card(),
             ),
           ),
         ),
