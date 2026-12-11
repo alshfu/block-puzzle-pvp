@@ -475,6 +475,8 @@ class _GameScreenState extends ConsumerState<GameScreen>
                   builder: (context, constraints) {
                     // Широкий экран: поле слева, обвязка панелью справа.
                     final wide = constraints.maxWidth >= _gameSideBySideWidth;
+                    // Просторная панель с крупной рукой — только когда она помещается.
+                    final panelSpec = widePanelSpec(MediaQuery.sizeOf(context));
                     // Место под таймер держим всю партию с включённым блицем:
                     // на ходу бота он скрыт, но высоту сохраняет — доска не
                     // прыгает по вертикали при смене хода.
@@ -571,6 +573,7 @@ class _GameScreenState extends ConsumerState<GameScreen>
                           theme: theme,
                           onSelect: vm.selectPiece,
                           onRotate: vm.rotateSelected,
+                          slotScale: wide ? panelSpec.handScale : 1,
                           onDragStart: handDragStart,
                           onDragUpdate: handDragUpdate,
                           onDragEnd: handDragEnd,
@@ -588,7 +591,8 @@ class _GameScreenState extends ConsumerState<GameScreen>
                       return Center(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
-                            maxWidth: boardCap + (330 + 20) * scale + 32,
+                            maxWidth:
+                                boardCap + (panelSpec.width + 20) * scale + 32,
                           ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -607,7 +611,7 @@ class _GameScreenState extends ConsumerState<GameScreen>
                                 SizedBox(width: 20 * scale),
                                 SingleChildScrollView(
                                   child: ScaledBox(
-                                    width: 330,
+                                    width: panelSpec.width,
                                     scale: scale,
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,

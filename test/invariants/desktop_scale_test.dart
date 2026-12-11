@@ -84,6 +84,15 @@ Future<({Rect board, Rect score, Rect hand})> _measure(
 }
 
 void main() {
+  test('widePanelSpec: просторная панель только когда помещается', () {
+    expect(widePanelSpec(_deck).width, 420);
+    expect(widePanelSpec(_fullHd).handScale, 1.45);
+    // Узкое высокое окно: поле забирает ширину — панель прежняя.
+    final tight = widePanelSpec(const Size(900, 800));
+    expect(tight.width, 330);
+    expect(tight.handScale, 1.0);
+  });
+
   group('desktopScale', () {
     test('телефон, планшет и Steam Deck — ровно 1.0', () {
       expect(desktopScale(const Size(320, 568)), 1.0);
@@ -187,8 +196,8 @@ void main() {
       expect(m.board.width, greaterThanOrEqualTo(800));
       expect(m.board.width, m.board.height);
       expect(m.board.height, lessThanOrEqualTo(_fullHd.height * 0.8 + 0.01));
-      // Панель растёт вместе с полем (330 × 1.35).
-      expect(m.score.width, closeTo(330 * 1.35, 0.5));
+      // Панель растёт вместе с полем (просторная 420 × 1.35).
+      expect(m.score.width, closeTo(420 * 1.35, 0.5));
     });
 
     testWidgets('$name: 3840×2160 — поле растёт, но не выше 80 % окна', (
@@ -197,7 +206,7 @@ void main() {
       final m = await _measure(tester, _uhd, online: online);
       expect(m.board.width, greaterThanOrEqualTo(1600));
       expect(m.board.height, lessThanOrEqualTo(_uhd.height * 0.8 + 0.01));
-      expect(m.score.width, closeTo(330 * 1.8, 0.5));
+      expect(m.score.width, closeTo(420 * 1.8, 0.5));
     });
 
     testWidgets('$name: Steam Deck 1280×800 — всё в окне без прокрутки', (

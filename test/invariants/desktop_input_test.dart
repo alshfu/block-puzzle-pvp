@@ -430,7 +430,12 @@ void main() {
         // Хватаем фигуру за её правый нижний угол слота-рисунка (центр слота +
         // сдвиг): так смещение захвата заведомо не нулевое хотя бы по одной оси.
         final press = slot.center + const Offset(10, 10);
-        final grab = grabbedCell(hand[1].cells, press - slot.topLeft);
+        // Слот на экране крупнее базовых 84 px (масштаб окна и руки).
+        final grab = grabbedCell(
+          hand[1].cells,
+          press - slot.topLeft,
+          scale: slot.width / 84,
+        );
 
         final g = await _mouse(tester, press);
         await g.down(press);

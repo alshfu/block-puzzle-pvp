@@ -11,7 +11,8 @@
 ///   [desktopScale] — ЕДИНЫЙ коэффициент увеличения интерфейса на больших
 ///   окнах (1.0 на телефоне/Steam Deck, до 1.8 на 4K), [desktopCanvasSize] —
 ///   размер макетного холста экрана, [wideBoardSide] —
-///   предел стороны игрового поля в боковой раскладке, [contentMaxWidth] и
+///   предел стороны игрового поля в боковой раскладке, [widePanelSpec] —
+///   ширина боковой панели партии и масштаб руки в ней, [contentMaxWidth] и
 ///   [gridColumns] — ширина колонки и число колонок сетки списочных экранов.
 ///   Все четыре — чистые функции от размера окна (покрыты юнит-тестами).
 library;
@@ -81,6 +82,20 @@ const double wideBoardHeightShare = 0.8;
 /// доступные ширина и высота.
 double wideBoardSide(Size window, {double base = 520}) {
   return math.max(base, window.height * wideBoardHeightShare);
+}
+
+/// Ширина боковой панели партии и увеличение слотов руки в ней.
+///
+/// Если по ширине окна рядом с полем помещается просторная панель — она
+/// шире (420 вместо 330), а фигуры руки крупнее в 1.45 раза: рядом с большим
+/// полем мелкая рука плохо читается и в неё трудно попасть мышью. В тесном
+/// окне остаётся прежняя панель 330 с обычной рукой.
+({double width, double handScale}) widePanelSpec(Size window) {
+  const roomy = (width: 420.0, handScale: 1.45);
+  const compact = (width: 330.0, handScale: 1.0);
+  final scale = desktopScale(window);
+  final needed = wideBoardSide(window) + (roomy.width + 20) * scale + 32;
+  return window.width >= needed ? roomy : compact;
 }
 
 /// Ширина окна, с которой списочные экраны расширяют колонку содержимого.

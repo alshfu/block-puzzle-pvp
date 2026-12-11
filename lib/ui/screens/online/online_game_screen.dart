@@ -524,6 +524,8 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen>
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 720;
+                  // Просторная панель с крупной рукой — только когда она помещается.
+                  final panelSpec = widePanelSpec(MediaQuery.sizeOf(context));
                   // Жесты мыши для выбранной фигуры (колесо/правая/средняя).
                   final mouseOn = myTurn && gs.selectedPiece != null;
                   final board = PieceMouseShortcuts(
@@ -588,6 +590,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen>
                         theme: theme,
                         onSelect: vm.selectPiece,
                         onRotate: vm.rotateSelected,
+                        slotScale: wide ? panelSpec.handScale : 1,
                         onDragStart: handDragStart,
                         onDragUpdate: handDragUpdate,
                         onDragEnd: handDragEnd,
@@ -605,7 +608,8 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen>
                     return Center(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: boardCap + (330 + 20) * scale + 32,
+                          maxWidth:
+                              boardCap + (panelSpec.width + 20) * scale + 32,
                         ),
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -624,7 +628,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen>
                               SizedBox(width: 20 * scale),
                               SingleChildScrollView(
                                 child: ScaledBox(
-                                  width: 330,
+                                  width: panelSpec.width,
                                   scale: scale,
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,

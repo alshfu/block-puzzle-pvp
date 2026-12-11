@@ -461,7 +461,14 @@ ThemeData buildThemeData(BlockDuelTheme tokens) {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.btnRadius),
         ),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        // Стиль кнопки заменяет стиль темы целиком, поэтому шрифт задаётся
+        // явно — иначе текст кнопок рисуется системным шрифтом.
+        textStyle: TextStyle(
+          fontFamily: tokens.fontDisplay,
+          fontFamilyFallback: cyrillicFallbackFor(tokens.fontDisplay),
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -478,7 +485,12 @@ ThemeData buildThemeData(BlockDuelTheme tokens) {
         borderRadius: BorderRadius.circular(tokens.miniRadius + 2),
         border: Border.all(color: tokens.line),
       ),
-      textStyle: TextStyle(color: tokens.ink, fontSize: 12),
+      textStyle: TextStyle(
+        color: tokens.ink,
+        fontSize: 12,
+        fontFamily: tokens.fontDisplay,
+        fontFamilyFallback: cyrillicFallbackFor(tokens.fontDisplay),
+      ),
     ),
   );
 }

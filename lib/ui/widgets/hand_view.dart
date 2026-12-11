@@ -34,18 +34,25 @@ const double _slotCell = 18;
 /// Клетка фигуры [cells] (в её ограничивающем прямоугольнике), на которую
 /// пришлась точка [local] слота: фигура нарисована по центру слота клетками
 /// [_slotCell]. Точка мимо фигуры прижимается к ближайшей её строке/столбцу.
-({int r, int c}) grabbedCell(List<Coord> cells, Offset local) {
+/// [scale] — увеличение слота ([HandView.slotScale]).
+({int r, int c}) grabbedCell(
+  List<Coord> cells,
+  Offset local, {
+  double scale = 1,
+}) {
   var maxR = 0;
   var maxC = 0;
   for (final cell in normalize(cells)) {
     if (cell.r > maxR) maxR = cell.r;
     if (cell.c > maxC) maxC = cell.c;
   }
-  final left = (_slotSide - (maxC + 1) * _slotCell) / 2;
-  final top = (_slotSide - (maxR + 1) * _slotCell) / 2;
+  final side = _slotSide * scale;
+  final cell = _slotCell * scale;
+  final left = (side - (maxC + 1) * cell) / 2;
+  final top = (side - (maxR + 1) * cell) / 2;
   return (
-    r: ((local.dy - top) / _slotCell).floor().clamp(0, maxR),
-    c: ((local.dx - left) / _slotCell).floor().clamp(0, maxC),
+    r: ((local.dy - top) / cell).floor().clamp(0, maxR),
+    c: ((local.dx - left) / cell).floor().clamp(0, maxC),
   );
 }
 
@@ -95,6 +102,10 @@ class HandView extends StatelessWidget {
   /// Перетаскивание прервано.
   final VoidCallback? onDragCancel;
 
+  /// Увеличение слотов и фигур (1 — обычный размер; больше — в просторной
+  /// боковой панели десктопа, см. `widePanelSpec`).
+  final double slotScale;
+
   /// Создаёт ряд руки.
   const HandView({
     super.key,
@@ -110,6 +121,7 @@ class HandView extends StatelessWidget {
     this.onDragUpdate,
     this.onDragEnd,
     this.onDragCancel,
+    this.slotScale = 1,
   });
 
   @override
@@ -142,16 +154,17 @@ class HandView extends StatelessWidget {
                       ? null
                       : (d) => onDragStart!(
                           piece.id,
-                          grabbedCell(cells, d.localPosition),
+                          grabbedCell(cells, d.localPosition, scale: slotScale),
                           d.globalPosition,
                         ),
                   onDragUpdate: onDragUpdate,
                   onDragEnd: onDragEnd,
                   onDragCancel: onDragCancel,
+                  side: _slotSide * slotScale,
                   child: MiniPiece(
                     cells: cells,
                     owner: owner,
-                    cellSize: _slotCell,
+                    cellSize: _slotCell * slotScale,
                   ),
                 ),
               );
@@ -173,6 +186,7 @@ class _HandSlot extends StatelessWidget {
   final void Function(Offset globalPosition)? onDragUpdate;
   final VoidCallback? onDragEnd;
   final VoidCallback? onDragCancel;
+  final double side;
   final Widget child;
 
   const _HandSlot({
@@ -181,6 +195,7 @@ class _HandSlot extends StatelessWidget {
     required this.accent,
     required this.theme,
     required this.onTap,
+    required this.side,
     required this.child,
     this.onDragStart,
     this.onDragUpdate,
@@ -248,8 +263,8 @@ class _HandSlot extends StatelessWidget {
                       : null,
                   onPanCancel: interactive ? onDragCancel : null,
                   child: Container(
-                    width: _slotSide,
-                    height: _slotSide,
+                    width: side,
+                    height: side,
                     decoration: BoxDecoration(
                       borderRadius: radius,
                       border: Border.all(
